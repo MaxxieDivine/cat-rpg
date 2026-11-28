@@ -1,5 +1,7 @@
 {
 	"cow.idle": "res://art/cow.png",
+	"portrait.fern": "res://art/portraits/fern.png",
+	"portrait.slate": "res://art/portraits/slate.png",
 	"cat.fern.idle": "res://art/cats/fern_idle.png",
 	"cat.fern.walk": "res://art/cats/fern_walk.png",
 	"cat.fern.run": "res://art/cats/fern_run.png",

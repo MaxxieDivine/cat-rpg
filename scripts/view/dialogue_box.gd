@@ -305,6 +305,21 @@ func speaker_color() -> Color:
 	return Color(str(speaker().get("color", "#808080")))
 
 
+## The speaker's portrait (speakers.json "portrait" = art key, baked by
+## tools/make_portraits.gd), or null: then a placeholder face is drawn.
+func portrait_texture() -> Texture2D:
+	var key := str(speaker().get("portrait", ""))
+	return AssetCatalog.texture(key) if key != "" else null
+
+
+## The portrait square's fill: the speaker's colour, lightened towards the
+## paper behind a real portrait so dark cats (Slate) stand out from it.
+func portrait_color() -> Color:
+	if portrait_texture() == null:
+		return speaker_color()
+	return speaker_color().lerp(PAPER, float(t.get("portrait_lighten", 0.45)))
+
+
 func on_right() -> bool:
 	return str(speaker().get("side", "left")) == "right"
 
@@ -553,9 +568,13 @@ func _draw_box() -> void:
 	if _plate_icon != null:
 		var pad := int(t.get("padding_px", 3))
 		canvas.draw_texture(_plate_icon, Vector2(_bp_plate.position.x + BORDER + pad - 1, _bp_plate.position.y + (_bp_plate.size.y - _plate_icon.get_height()) / 2))
-	canvas.draw_rect(Rect2(_bp_portrait), col)
+	var face := portrait_texture()
+	canvas.draw_rect(Rect2(_bp_portrait), portrait_color())
+	if face != null:
+		canvas.draw_texture(face, Vector2(_bp_portrait.position + Vector2i(BORDER, BORDER)))
 	canvas.draw_rect(Rect2(_bp_portrait).grow(-0.5), INK, false, 1.0)
-	_draw_face(_bp_portrait, str(line.get("expression", "neutral")), _ink_on(col))
+	if face == null:
+		_draw_face(_bp_portrait, str(line.get("expression", "neutral")), _ink_on(col))
 	# "Line done" arrow, blinking.
 	var blink := float(t.get("arrow_blink", 0.5))
 	if is_open and not is_typing() and not choices_shown() and fmod(_blink, blink * 2.0) < blink:
