@@ -531,6 +531,42 @@ func _box_pixels(cfg: Array) -> void:
 	_close(app)
 
 
+## Speakers with a real portrait (speakers.json "portrait": Slate, Fern)
+## show it in the portrait square instead of the placeholder face: the
+## square's centre pixel is the portrait's, the backdrop the lightened colour.
+func test_real_portraits_phone() -> void:
+	await _real_portraits(TARGET_PHONE)
+
+
+func test_real_portraits_desktop() -> void:
+	await _real_portraits(DESKTOP)
+
+
+func _real_portraits(cfg: Array) -> void:
+	var name: String = cfg[0]
+	var app: Control = await _start(cfg)
+	var box: Control = app.game.dialogue
+	for sp in ["slate", "fern"]:
+		box.show_line({"speaker": sp, "text": "Why is there red on your fur?"})
+		var tex: Texture2D = box.portrait_texture()
+		if not check(tex != null, "%s %s: has a portrait" % [name, sp]):
+			continue
+		check_eq(box.on_right(), sp == "fern", "%s %s: portrait side" % [name, sp])
+		if is_headless():
+			continue
+		await _settle(box)
+		var img := await _screen()
+		var u: float = box.unit
+		var p: Rect2 = box.portrait_rect
+		var face := tex.get_image()
+		var c := Vector2i(face.get_width() / 2, face.get_height() / 2)
+		_check_color(img, _bp(app, p.position + (Vector2(c) + Vector2(1.5, 1.5)) * u), face.get_pixelv(c), "%s %s: portrait pixel drawn" % [name, sp])
+		_check_color(img, _bp(app, p.position + Vector2(1.5, 1.5) * u), box.portrait_color(), "%s %s: portrait backdrop" % [name, sp])
+		_check_box_scale(app, img, "%s %s portrait" % [name, sp])
+		_save(img, "dialogue_portrait_%s_%s" % [sp, name])
+	_close(app)
+
+
 func _settle(box: Control) -> void:
 	for i in 60:
 		if not box.animating():
@@ -557,7 +593,7 @@ func _check_box_pixels(app: Control, img: Image, name: String) -> void:
 	var portrait: Rect2 = box.portrait_rect
 	_check_color(img, _bp(app, Vector2(b.position.x + 0.5 * u, b.get_center().y)), DialogueBox.INK, name + ": box border")
 	_check_color(img, _bp(app, b.end - Vector2(3.5, 2.5) * u - Vector2(0, 0)), DialogueBox.PAPER, name + ": paper inside the box")
-	_check_color(img, _bp(app, portrait.position + Vector2(2.5, 2.5) * u), col, name + ": portrait in the speaker's colour")
+	_check_color(img, _bp(app, portrait.position + Vector2(1.5, 1.5) * u), box.portrait_color(), name + ": portrait backdrop in the speaker's colour")
 	_check_color(img, _bp(app, box.plate_rect.position + Vector2(1.5, 1.5) * u), col, name + ": name plate in the speaker's colour")
 	check(not app.game.touch.visible, name + ": joystick hidden")
 	# Nothing of the box in the insets below / beside the safe area.

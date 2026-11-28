@@ -84,3 +84,27 @@ func test_recoloured_cats_are_fresh() -> void:
 				continue
 			have.convert(Image.FORMAT_RGBA8)
 			check_eq(have.get_data(), want.get_data(), "%s %s is fresh (run tools/recolor_cats.gd)" % [id, a])
+
+
+## Dialogue portraits (data/portraits.json) match what
+## tools/make_portraits.gd bakes, and every speakers.json portrait key loads.
+func test_portraits_are_fresh_and_load() -> void:
+	var Make = load("res://tools/make_portraits.gd")
+	var cfg: Dictionary = Make.config()
+	var size := int(cfg["size"])
+	for id: String in cfg["portraits"]:
+		var want: Image = Make.bake(cfg, id)
+		var have := Image.load_from_file(ProjectSettings.globalize_path("res://art/portraits/%s.png" % id))
+		if not check(want != null and have != null and not have.is_empty(), "%s: source and portrait exist" % id):
+			continue
+		have.convert(Image.FORMAT_RGBA8)
+		check_eq(have.get_size(), Vector2i(size, size), "%s: %d px square" % [id, size])
+		check_eq(have.get_data(), want.get_data(), "%s portrait is fresh (run tools/make_portraits.gd)" % id)
+	var speakers: Dictionary = JsonData.load_dict("res://data/speakers.json")
+	var portrait_px := int(JsonData.load_dict("res://data/tuning.json")["dialogue"]["portrait_px"])
+	for sp: String in speakers:
+		var key := str(speakers[sp].get("portrait", ""))
+		if key == "":
+			continue
+		var tex: Texture2D = AssetCatalog.texture(key)
+		check(tex != null and tex.get_width() == portrait_px - 2, "%s: portrait %s fills the square inside its border" % [sp, key])
