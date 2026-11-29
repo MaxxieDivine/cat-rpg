@@ -1,0 +1,23 @@
+{
+	"id": "rogue_meeting",
+	"_note": "The rogue raid, Part A: home with Wick, Larch calls the tribe beneath the Leader's Rock (gather step: GatherArea below the MeetingSpot) and tells them the rogues must go. Sets rogue_meeting; the meal follows (data/story.json raid).",
+	"steps": [
+		{"place": "wick", "at": [660, 234], "facing": -1},
+		{"wait": 0.5},
+		{"camera": [452, 164], "s": 1.4},
+		{"say": "larch", "text": "Gather beneath the rock, everyone."},
+		{"move": "wick", "to": [598, 244], "speed": 50, "wait": false},
+		{"move": "fern", "to": [600, 236], "speed": 50},
+		{"gather": ["bram", "sorrel", "wick"], "zone": "GatherArea", "toward": "MeetingSpot", "fern": true, "speed": 50},
+		{"say": "larch", "text": "{name_wick} is home. He was taken by rogues camped just past the river."},
+		{"say": "wick", "expression": "sad", "text": "They asked about everything. Patrol times. Where the border is thin."},
+		{"say": "wick", "expression": "sad", "text": "Which elders can't run."},
+		{"say": "larch", "text": "They're gathering loners under one leader. If we wait, there will be twice as many."},
+		{"say": "rook", "expression": "sad", "text": "...I should have listened sooner."},
+		{"say": "larch", "text": "These rogues can't stay near our home."},
+		{"say": "larch", "text": "We'll decide how to drive them off once we've eaten and rested."},
+		{"say": "larch", "text": "Eat. Sleep. We meet again at dawn."},
+		{"camera": "player", "s": 1.0},
+		{"set": {"rogue_meeting": true}}
+	]
+}

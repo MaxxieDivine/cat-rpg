@@ -147,7 +147,8 @@ func test_every_preset_loads() -> void:
 		check_eq(g.world.id, str(p["area"]), "%s: area" % id)
 		for f: String in p.get("flags", {}):
 			check_eq(GameState.get_flag(f), p["flags"][f], "%s: %s" % [id, f])
-		check(not g.in_cutscene() and not g.is_talking(), "%s: nothing playing" % id)
+		# Home with Wick, the rogue meeting starts by itself (test_raid.gd).
+		check(Story.meeting_due() or (not g.in_cutscene() and not g.is_talking()), "%s: nothing playing" % id)
 	check(not g.jump_to("no_such_preset"), "unknown preset refused")
 	_close(app)
 
@@ -275,7 +276,8 @@ func test_lucky_by_touch() -> void:
 	check(not g.world.is_night, "morning")
 	check(not g.world.npc_by_id("wick").is_empty(), "Wick is home")
 	check(not g.goal_label.visible, "mission done")
-	check(g.touch.visible, "touch controls back")
+	await _frames(2)
+	check(g.in_cutscene(), "then Larch calls the tribe together (raid_smoke.gd)")
 	_close(app)
 
 

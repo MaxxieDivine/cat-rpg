@@ -40,6 +40,55 @@ func can_rest() -> bool:
 	return story.can_rest(GameState.state)
 
 
+## The rogue raid, Part A: see scripts/core/story.gd.
+func meeting_due() -> bool:
+	return story.meeting_due(GameState.state)
+
+
+func meeting_area() -> String:
+	return story.meeting_area()
+
+
+func meeting_cutscene() -> String:
+	return story.meeting_cutscene()
+
+
+func meal_time() -> bool:
+	return story.meal_time(GameState.state)
+
+
+func meal_config() -> Dictionary:
+	return story.meal_config()
+
+
+func meeting_prey(base: int, most: int) -> int:
+	return story.meeting_prey(base, most)
+
+
+func npc_ate(id: String) -> void:
+	story.npc_ate(id)
+
+
+func fern_ate(from_pile: bool) -> void:
+	var was: bool = bool(GameState.get_flag("meal_eaten"))
+	story.fern_ate(GameState.state, from_pile)
+	if not was:
+		GameState.changed.emit()
+		changed.emit()
+
+
+func bedtime() -> bool:
+	return story.bedtime(GameState.state)
+
+
+func sleep_message_key() -> String:
+	return story.sleep_message_key(GameState.state)
+
+
+func raid() -> Dictionary:
+	return story.raid()
+
+
 func rest() -> void:
 	story.rest(GameState.state)
 	GameState.changed.emit()

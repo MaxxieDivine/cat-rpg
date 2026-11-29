@@ -118,6 +118,7 @@ const Areas := preload("res://scripts/core/areas.gd")
 const Travel := preload("res://scripts/core/travel.gd")
 const NameEditor := preload("res://scripts/view/name_editor.gd")
 const Cutscene := preload("res://scripts/core/cutscene.gd")
+const Meal := preload("res://scripts/core/meal.gd")
 const ScenePresets := preload("res://scripts/core/scene_presets.gd")
 
 ## The Name Editor opened or closed (app.gd hides the corner buttons under it).
@@ -177,6 +178,9 @@ var _rogue_was_met := false
 ## The cutscene playing (scripts/core/cutscene.gd), or null. While it
 ## runs: no control, touch controls hidden, its lines in the dialogue box.
 var cutscene = null
+## The tribe's meal after the rogue meeting (scripts/core/meal.gd), or null
+## (only in camp, only at meal time).
+var meal = null
 var _message_t := 0.0
 ## Distance walked when the last footstep played (world px).
 var _step_at := 0.0
@@ -350,6 +354,7 @@ func jump_to(id: String) -> bool:
 	if p.has("time"):
 		day.set_t(float(p["time"]))
 	cutscene = null
+	meal = null
 	_speaker = ""
 	_talk_npc = ""
 	_message_t = 0.0
@@ -525,6 +530,9 @@ func load_area(id: String, spawn_name: String) -> bool:
 			w.remove_npc(npc["id"])
 	_patrol_into(w)
 	_story_into(w)
+	meal = null
+	if Story.meal_time() and id == Story.meeting_area():
+		_start_meal(w)
 	if world_view != null:
 		viewport.remove_child(world_view)
 		world_view.queue_free()
@@ -702,11 +710,14 @@ func _process(dt: float) -> void:
 	_handle(world.step(dt, Vector2.ZERO if locked else inp["move"], false if locked else inp["run"], inp["crouch"] and not locked))
 	if cutscene != null:
 		_cutscene_events(cutscene.step(dt, world.camera_rect(Vector2(view_size)).get_center()))
+	if meal != null:
+		_handle_meal(meal.step(world, dt))
 	if travel.busy():
 		_handle_travel(travel.step(dt))
 	else:
 		Needs.step(dt)
 		_check_collapse()
+		_check_story_scene()
 	day.step(dt, GameState.state.flags, is_talking())
 	_update_camera(dt)
 	world_view.camera_rect = camera_rect
@@ -715,6 +726,66 @@ func _process(dt: float) -> void:
 	_message_t = maxf(0.0, _message_t - dt)
 	_place_overlays()
 	_update_fade()
+
+
+## Story scenes that start by themselves: home with Wick, in camp, the
+## rogue meeting (data/story.json raid). Waits for fades, talks and other
+## scenes to finish.
+func _check_story_scene() -> void:
+	if in_cutscene() or is_talking() or world.is_talking() or world.is_busy() or world.is_leaping():
+		return
+	if world.id == Story.meeting_area() and Story.meeting_due():
+		play_cutscene(Story.meeting_cutscene())
+
+
+## Plays cutscene `path` where Fern stands (no hiding). False if no file.
+func play_cutscene(path: String) -> bool:
+	if in_cutscene() or travel.busy():
+		return false
+	var data: Dictionary = Cutscene.load_file(path)
+	if data.is_empty():
+		return false
+	world.player_vel = Vector2.ZERO
+	world.running = false
+	world.focus_id = ""
+	touch.reset()
+	_message_t = 0.0
+	cutscene = Cutscene.new(data)
+	_cutscene_events(cutscene.start(world, GameState.state, world.camera_rect(Vector2(view_size)).get_center()))
+	_update_touch_visibility()
+	_place_overlays()
+	return true
+
+
+## The meal after the rogue meeting in area `w`: the pile stocked for every
+## eater plus Fern's share (minus what was taken), the cats that haven't
+## eaten yet queue up for it.
+func _start_meal(w) -> void:
+	if w.pile.is_empty():
+		return
+	w.pile["prey"] = Story.meeting_prey(int(w.pile["prey"]), int(w.pile["max"]))
+	meal = Meal.new(Story.meal_config(), Story.story.meal_done)
+	meal.fern_ate = bool(GameState.get_flag("meal_eaten"))
+
+
+func _handle_meal(events: Array[Dictionary]) -> void:
+	for ev in events:
+		match ev["type"]:
+			"npc_ate":
+				Story.npc_ate(ev["id"])
+			"meal_done":
+				meal = null
+
+
+## Bedtime after the meeting but Fern hasn't eaten: she must eat first
+## (already full counts as eaten).
+func _needs_meal_first() -> bool:
+	if not Story.bedtime() or GameState.get_flag("meal_eaten"):
+		return false
+	if Needs.needs.is_full():
+		Story.fern_ate(false)
+		return false
+	return true
 
 
 ## Hunger or thirst at 0 makes Fern pass out, once: not mid-conversation or
@@ -769,10 +840,10 @@ func _prison_placeholder() -> bool:
 ## Sleeping in her nest (told the deputy, not night yet): she lies down,
 ## "You can't stop thinking about Wick..." on black, and wakes at night.
 func rest_in_nest() -> bool:
-	if not Story.can_rest() or travel.busy():
+	if not Story.can_rest() or travel.busy() or _needs_meal_first():
 		return false
 	var rs: Dictionary = Story.rescue()
-	if not travel.scene(str(rs.get("rest_area", "apprentices_den")), str(rs.get("rest_spawn", "nest")), GameState.format_text(GameStrings.text(str(rs.get("sleep_message", ""))))):
+	if not travel.scene(str(rs.get("rest_area", "apprentices_den")), str(rs.get("rest_spawn", "nest")), GameState.format_text(GameStrings.text(Story.sleep_message_key()))):
 		return false
 	Story.rest()
 	world.player_vel = Vector2.ZERO
@@ -1033,6 +1104,10 @@ func _handle(events: Array[Dictionary]) -> void:
 					sound.play("eat")
 				if ev.get("carried", false):
 					say(GameStrings.text("hunt.ate"))
+				if Story.meal_time():
+					Story.fern_ate(not ev.get("carried", false))
+					if meal != null:
+						meal.fern_ate = true
 			"pounce":
 				if sound != null:
 					sound.play("pounce")
@@ -1058,8 +1133,14 @@ func _handle(events: Array[Dictionary]) -> void:
 				if sound != null:
 					sound.play("drink")
 			"message":
+				if str(ev.get("spot", "")) == _rest_spot() and Story.can_rest() and _needs_meal_first():
+					say(GameState.format_text(GameStrings.text(str(Story.raid().get("eat_first", "story.eat_first")))))
+					continue
 				if str(ev.get("spot", "")) == _rest_spot() and rest_in_nest():
 					continue
+				if ev["key"] == "needs.not_hungry" and Story.meal_time():
+					# Already full: that counts as having eaten.
+					Story.fern_ate(false)
 				say(GameState.format_text(GameStrings.text(ev["key"])))
 			"exit":
 				_on_exit(ev)
@@ -1171,6 +1252,9 @@ func _cutscene_events(events: Array[Dictionary]) -> void:
 				cutscene = null
 				world.hiding = false
 				GameState.changed.emit()
+				if meal == null and Story.meal_time() and world.id == Story.meeting_area():
+					# The meeting is over: the tribe goes to eat.
+					_start_meal(world)
 				if not then.is_empty():
 					# Off somewhere through a fade (the prisoner den, home).
 					var text := GameState.format_text(GameStrings.text(str(then["message"]))) if then.has("message") else ""
