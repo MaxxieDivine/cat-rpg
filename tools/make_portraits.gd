@@ -1,9 +1,9 @@
 extends SceneTree
 ## Bakes the dialogue portraits data/portraits.json lists: crops each source
 ## painting (art/portraits/src/, a .gdignore folder) to the head, clears a
-## fake transparency checkerboard if asked, mirrors it to face the text and
+## background painted into the source if asked, mirrors it to face the text and
 ## shrinks it to `size` px with hard alpha. Deterministic, so
-## tests/test_portraits.gd can check the PNGs are fresh.
+## tests/test_cats.gd can check the PNGs are fresh.
 ## Run: godot --headless --path . --script res://tools/make_portraits.gd
 ## Then: godot --headless --path . --import
 
@@ -37,8 +37,11 @@ static func bake(cfg: Dictionary, id: String) -> Image:
 	if src == null or src.is_empty():
 		return null
 	src.convert(Image.FORMAT_RGBA8)
-	if p.get("checker", false):
-		clear_checker(src)
+	match str(p.get("clear", "")):
+		"checker":
+			clear_background(src, false)
+		"black":
+			clear_background(src, true)
 	var c: Array = p["crop"]
 	var img := src.get_region(Rect2i(int(c[0]), int(c[1]), int(c[2]), int(c[3])))
 	if p.get("flip", false):
@@ -60,10 +63,11 @@ static func bake(cfg: Dictionary, id: String) -> Image:
 	return img
 
 
-## Light, grey pixels joined to the image's edge become transparent: the
-## painted checkerboard behind a cat whose source has no real alpha. The
-## dark outline stops the fill, so the whiskers and teeth stay.
-static func clear_checker(img: Image) -> void:
+## Background pixels joined to the image's edge become transparent, for a
+## source with no real alpha: light grey (a painted checkerboard) or, with
+## `black`, near-black (darker than the cat's dark-brown outline). The
+## outline stops the fill, so whiskers, teeth and the outline stay.
+static func clear_background(img: Image, black: bool) -> void:
 	var w := img.get_width()
 	var h := img.get_height()
 	var seen := PackedByteArray()
@@ -86,7 +90,10 @@ static func clear_checker(img: Image) -> void:
 		var col := img.get_pixel(x, y)
 		var lo := minf(col.r, minf(col.g, col.b))
 		var hi := maxf(col.r, maxf(col.g, col.b))
-		if lo <= 165.0 / 255.0 or hi - lo >= 30.0 / 255.0:
+		if black:
+			if hi >= 16.0 / 255.0:
+				continue
+		elif lo <= 165.0 / 255.0 or hi - lo >= 10.0 / 255.0:
 			continue
 		img.set_pixel(x, y, Color(0, 0, 0, 0))
 		if x > 0: stack.append(i - 1)
