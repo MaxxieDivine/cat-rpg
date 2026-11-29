@@ -1,10 +1,13 @@
 {
-	"_note": "Dialogue portraits, baked by tools/make_portraits.gd from the big source paintings in art/portraits/src/ (ignored by Godot, never exported): crop [x, y, w, h] in source pixels (a square round the head), flip = mirror so the cat faces the text, checker = the source has a fake transparency checkerboard to clear (flood fill of light grey from the edges). Output art/portraits/<id>.png at size x size (the portrait square inside its 1 px border), key portrait.<id>. Fill speakers.json \"portrait\" with the key.",
+	"_note": "Dialogue portraits, baked by tools/make_portraits.gd from the big source paintings in art/portraits/src/ (ignored by Godot, never exported): crop [x, y, w, h] in source pixels (a square round the head), flip = mirror so the cat faces the text, clear = a background painted into the source to remove: checker (fake transparency, light grey) or black (near-black), flood-filled from the edges. Output art/portraits/<id>.png at size x size (the portrait square inside its 1 px border), key portrait.<id>. Fill speakers.json \"portrait\" with the key.",
 	"size": 30,
 	"alpha_cut": 0.43,
 	"contrast": 1.1,
 	"portraits": {
-		"slate": {"src": "res://art/portraits/src/slate.png", "crop": [440, 0, 759, 759], "flip": false, "checker": true},
-		"fern": {"src": "res://art/portraits/src/fern.png", "crop": [330, 0, 860, 860], "flip": true, "checker": false}
+		"slate": {"src": "res://art/portraits/src/slate.png", "crop": [440, 0, 759, 759], "flip": false, "clear": "checker"},
+		"fern": {"src": "res://art/portraits/src/fern.png", "crop": [330, 0, 860, 860], "flip": true},
+		"vex": {"src": "res://art/portraits/src/vex.png", "crop": [360, 40, 820, 820], "flip": false, "clear": "black"},
+		"wick": {"src": "res://art/portraits/src/wick.png", "crop": [350, 0, 820, 820], "flip": false, "clear": "checker"},
+		"rook": {"src": "res://art/portraits/src/rook.png", "crop": [360, 20, 820, 820], "flip": false}
 	}
 }

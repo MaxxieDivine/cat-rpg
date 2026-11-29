@@ -531,7 +531,7 @@ func _box_pixels(cfg: Array) -> void:
 	_close(app)
 
 
-## Speakers with a real portrait (speakers.json "portrait": Slate, Fern)
+## Speakers with a real portrait (speakers.json "portrait")
 ## show it in the portrait square instead of the placeholder face: the
 ## square's centre pixel is the portrait's, the backdrop the lightened colour.
 func test_real_portraits_phone() -> void:
@@ -546,7 +546,10 @@ func _real_portraits(cfg: Array) -> void:
 	var name: String = cfg[0]
 	var app: Control = await _start(cfg)
 	var box: Control = app.game.dialogue
-	for sp in ["slate", "fern"]:
+	var speakers: Dictionary = JsonData.load_dict("res://data/speakers.json")
+	for sp: String in speakers:
+		if str(speakers[sp].get("portrait", "")) == "":
+			continue
 		box.show_line({"speaker": sp, "text": "Why is there red on your fur?"})
 		var tex: Texture2D = box.portrait_texture()
 		if not check(tex != null, "%s %s: has a portrait" % [name, sp]):
