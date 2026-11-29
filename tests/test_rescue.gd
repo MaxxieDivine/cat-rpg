@@ -315,7 +315,7 @@ func test_lucky_cutscene() -> void:
 	check_eq(w.npc_by_id("wick")["rest"], "idle", "Wick got up")
 	check_eq(gs.get_flag("rescue"), "rescued", "rescued")
 	check(not story.absent(gs, "wick") and not story.is_night(gs), "Wick home, morning")
-	check(not story.blocks_patrols(gs) and story.goal_key(gs) == "", "mission done: patrols again, no goal")
+	check(story.meeting_due(gs) and story.goal_key(gs) == "", "mission done: the rogue meeting is next (test_raid.gd), no goal")
 	var then: Dictionary = Cutscene.load_file(path)["then"]
 	check(Areas.new().has(str(then["area"])) and strings.has(str(then["message"])), "then: home with a line")
 	check(not _world("camp").npc_by_id("wick").is_empty(), "Wick is back in camp")

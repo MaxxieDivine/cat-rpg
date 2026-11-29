@@ -5,6 +5,8 @@
 		{"id": "after_rogue_camp", "label": "After the rogue camp", "flags": {"wick_missing": true, "rogue_news": true, "rogue_met": true, "rogue_choice": "question", "rogue_camp_found": true}, "story": {"border_patrols": 1}, "area": "camp", "pos": [478, 176], "facing": 1},
 		{"id": "rest", "label": "Rest for the night", "base": "after_rogue_camp", "flags": {"rogue_warned": true, "told_rook": true}, "area": "apprentices_den", "spawn": "inside"},
 		{"id": "night_log", "label": "Night: at the log", "base": "rest", "flags": {"night": true, "log_watched": true}, "area": "rogue_camp", "pos": [112, 201], "facing": 1},
-		{"id": "prisoner_den", "label": "Prisoner den", "base": "night_log", "flags": {"rescue": "captured"}, "area": "prisoner_den", "spawn": "nest", "wake": "story.prison_wake"}
+		{"id": "prisoner_den", "label": "Prisoner den", "base": "night_log", "flags": {"rescue": "captured"}, "area": "prisoner_den", "spawn": "nest", "wake": "story.prison_wake"},
+		{"id": "home_with_wick", "label": "Home with Wick", "base": "rest", "flags": {"night": false, "log_watched": true, "rescue": "rescued", "wick_missing": false}, "area": "camp", "spawn": "from_hunting"},
+		{"id": "after_meeting", "label": "After the meeting", "base": "home_with_wick", "flags": {"rogue_meeting": true}, "area": "camp", "pos": [452, 204], "facing": -1}
 	]
 }

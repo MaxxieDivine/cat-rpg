@@ -24,7 +24,8 @@
 		"sorrel": {"pack": "Cat-5", "fidget_after_s": 4.0, "fidgets": ["groom"], "anims": {
 			"sleep": {"file": "Sleeping1", "fps": 1},
 			"lie_down": {"file": "Laying", "fps": 8, "loops": 1},
-			"groom": {"file": "Licking 2", "fps": 5, "loops": 2}
+			"groom": {"file": "Licking 2", "fps": 5, "loops": 2},
+			"walk": {"file": "Walk", "stride_px": 3, "recolor": {"from": "wick", "map": {"#d5d5d5": "#e6e6e6", "#c2c2c2": "#d1d1d1", "#836d67": "#c3bab2", "#716f6f": "#adadad", "#625956": "#8d8d8d", "#554c48": "#7d746c", "#5d5b5b": "#7e7e7e", "#267792": "#e2d656"}}}
 		}},
 		"wick": {"pack": "Cat-3", "anims": {
 			"idle": {"file": "Idle", "fps": 7},

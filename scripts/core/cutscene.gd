@@ -16,6 +16,14 @@ extends RefCounted
 ##   {"face": npc id or "fern", "dir": 1 | -1}  turns a cat.
 ##   {"say": speaker id, "text": "...", "expression": "neutral"}  a line in
 ##       the dialogue box; waits for advance() (a tap or Interact).
+##   {"place": npc id, "at": [x, y], "facing": 1 | -1}  puts a cat there at
+##       once (it waits there).
+##   {"gather": [npc ids], "zone": zone name, "toward": marker name,
+##       "fern": true, "speed": px/s}  gathers the tribe: each cat (and Fern
+##       with "fern") walks to its own slot in the world's zone (rows from
+##       the side nearest the marker, centre out: gather_slots(); Fern takes
+##       the first), then all turn to the marker. Waits until all are there.
+##       Reused by every tribe meeting (the raid's Parts A and D, 3.2).
 ##   {"wait": seconds}  a pause.
 ##   {"set": {flag: value}}  writes GameState flags.
 ## A file may also have "then": what game.gd does when the scene ends
@@ -29,7 +37,9 @@ extends RefCounted
 ## (close the box: the next step isn't a line), {"type": "end"}.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
-const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose"]
+const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather"]
+## Slot spacing in a gather zone (world px: across, row to row).
+const GATHER_GAP := Vector2(26, 18)
 
 var id := ""
 var steps: Array = []
@@ -44,6 +54,9 @@ var state
 var line: Dictionary = {}
 var _wait := 0.0
 var _moving := ""
+## The gather step's walkers (npc ids, "fern") and the point they face.
+var _gathering: Array[String] = []
+var _gather_face := Vector2.INF
 ## The camera: where it glides from / to (INF = following Fern) and how
 ## far along (0..1). camera_point() is INF while Fern is followed.
 var _cam_from := Vector2.INF
@@ -110,6 +123,10 @@ func step(dt: float, follow: Vector2) -> Array[Dictionary]:
 			var npc: Dictionary = world.npc_by_id(_moving)
 			if npc.is_empty() or str(npc.get("mode", "")) != "goto":
 				ev.append_array(_next())
+	elif s.has("gather"):
+		if _gathered():
+			_face_gathered()
+			ev.append_array(_next())
 	elif s.has("wait"):
 		_wait -= dt
 		if _wait <= 0.0:
@@ -149,7 +166,7 @@ func _next() -> Array[Dictionary]:
 		var s: Dictionary = steps[index]
 		if s.has("say"):
 			line = {"type": "line", "speaker": str(s["say"]), "expression": str(s.get("expression", "neutral")),
-				"text": str(s.get("text", "")), "choices": [] as Array[String], "node": "%s_%d" % [id, index], "conversation": id}
+				"text": _format(str(s.get("text", ""))), "choices": [] as Array[String], "node": "%s_%d" % [id, index], "conversation": id}
 			ev.append(line)
 			return ev
 		if not was_line:
@@ -180,6 +197,12 @@ func _next() -> Array[Dictionary]:
 					who["rest"] = str(s["rest"])
 				if s.has("behavior"):
 					who["behavior"] = str(s["behavior"])
+		elif s.has("place"):
+			var at := Vector2(float(s["at"][0]), float(s["at"][1]))
+			world.place_npc(str(s["place"]), at, int(s.get("facing", 0)))
+		elif s.has("gather"):
+			if _start_gather(s):
+				return ev
 		elif s.has("move"):
 			_moving = str(s["move"])
 			var to := Vector2(float(s["to"][0]), float(s["to"][1]))
@@ -194,6 +217,81 @@ func _next() -> Array[Dictionary]:
 			_wait = float(s["wait"])
 			return ev
 	return ev
+
+
+## Fills {player_name} / {name_<cat>} (state's format_text(), as the
+## dialogue core does).
+func _format(text: String) -> String:
+	return state.format_text(text) if state != null and state.has_method("format_text") else text
+
+
+## Slots for `n` cats in `zone` (world px): rows of as many as fit
+## GATHER_GAP apart, the first row along the zone's top (nearest the rock),
+## each row centred and filled centre out. The first slot is Fern's when
+## she gathers too.
+static func gather_slots(zone: Rect2, n: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var cols := maxi(1, int(zone.size.x / GATHER_GAP.x))
+	var row := 0
+	while out.size() < n:
+		var c := mini(cols, n - out.size())
+		var y := zone.position.y + GATHER_GAP.y * 0.5 + GATHER_GAP.y * row
+		var xs: Array[float] = []
+		for i in c:
+			xs.append(zone.get_center().x + (float(i) - float(c - 1) * 0.5) * GATHER_GAP.x)
+		var cx := zone.get_center().x
+		xs.sort_custom(func(a: float, b: float) -> bool: return absf(a - cx) < absf(b - cx) or (absf(a - cx) == absf(b - cx) and a < b))
+		for x in xs:
+			out.append(Vector2(roundf(x), roundf(minf(y, zone.end.y))))
+		row += 1
+	return out
+
+
+## Starts a gather step; false if nobody has anywhere to walk.
+func _start_gather(s: Dictionary) -> bool:
+	_gathering.clear()
+	var zone: Variant = world.zones.get(str(s.get("zone", "GatherArea")))
+	if not zone is Rect2:
+		return false
+	_gather_face = world.markers.get(str(s.get("toward", "")), Vector2.INF)
+	var who: Array[String] = []
+	if bool(s.get("fern", false)):
+		who.append("fern")
+	for id in s["gather"]:
+		if not world.npc_by_id(str(id)).is_empty():
+			who.append(str(id))
+	var slots := gather_slots(zone, who.size())
+	var speed := float(s.get("speed", 40))
+	for i in who.size():
+		if who[i] == "fern":
+			world.walk_player(slots[i], speed)
+		else:
+			world.send_npc(who[i], slots[i], false, speed)
+		_gathering.append(who[i])
+	return not _gathering.is_empty()
+
+
+func _gathered() -> bool:
+	for id in _gathering:
+		if id == "fern":
+			if world.walking():
+				return false
+		elif str(world.npc_by_id(id).get("mode", "")) == "goto":
+			return false
+	return true
+
+
+## Everyone gathered turns to the marker (the leader on the rock).
+func _face_gathered() -> void:
+	if _gather_face == Vector2.INF:
+		return
+	for id in _gathering:
+		if id == "fern":
+			world.facing = 1 if _gather_face.x >= world.player_pos.x else -1
+		else:
+			var npc: Dictionary = world.npc_by_id(id)
+			if not npc.is_empty():
+				npc["facing"] = 1 if _gather_face.x >= npc["pos"].x else -1
 
 
 ## Problems with a cutscene file (for tests): unknown step kinds, speakers
@@ -221,4 +319,8 @@ static func check(data: Dictionary, speakers: Dictionary, st) -> Array[String]:
 					errs.append("step %d: bad flag %s = %s" % [i, f, s["set"][f]])
 		if s.has("move") and not (s.get("to") is Array and (s["to"] as Array).size() == 2):
 			errs.append("step %d: move needs \"to\": [x, y]" % i)
+		if s.has("place") and not (s.get("at") is Array and (s["at"] as Array).size() == 2):
+			errs.append("step %d: place needs \"at\": [x, y]" % i)
+		if s.has("gather") and not (s["gather"] is Array and s.has("zone")):
+			errs.append("step %d: gather needs a list of cats and a \"zone\"" % i)
 	return errs

@@ -520,7 +520,9 @@ func test_warning_the_deputy() -> void:
 	gs2.set_flag("told_rook", true)
 	gs2.set_flag("rescue", "rescued")
 	gs2.set_flag("patrol_offer", "hunting")
-	check(not story.blocks_patrols(gs2), "patrols after the rescue")
+	check(story.blocks_patrols(gs2), "home with Wick: the rogue meeting and the raid night first (test_raid.gd)")
+	gs2.set_flag("rescue", "escaped")
+	check(not story.blocks_patrols(gs2), "patrols once the rescue is settled otherwise")
 	gs = gs2
 	check(_talk("res://data/dialogue/rook.json", {})[0].contains("Hunting patrol"), "a patrol offer again")
 

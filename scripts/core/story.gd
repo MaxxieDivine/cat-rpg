@@ -41,6 +41,20 @@ extends RefCounted
 ##   (Wick home, morning); caught = rescue = captured, the prisoner den;
 ##   escape_placeholder() walking out of it (Part A stand-in for Part D).
 
+##
+## The rogue raid and rebuilding camp, Part A (data/story.json "raid"):
+##   meeting_due()   home with Wick (rescue = rescued) and no meeting yet:
+##                   in meeting_area the meeting cutscene plays (sets
+##                   rogue_meeting)
+##   meal_time()     after the meeting, before bed: the tribe eats
+##                   (scripts/core/meal.gd); meal_taken / meal_done keep its
+##                   progress; meeting_prey() stocks the pile
+##   fern_ate()      Fern ate (meal_eaten): goal "Eat something, then rest."
+##                   -> "Rest in the apprentices' den."
+##   can_rest() / rest()   bedtime: sleeping in her nest sets raid_night
+##                   (Part B's raid starts there; until then a placeholder
+##                   line and a normal morning)
+
 const JsonData := preload("res://scripts/core/json_data.gd")
 const CONFIG_PATH := "res://data/story.json"
 
@@ -52,6 +66,10 @@ var border_patrols := 0
 var lucky_chance := 0.5
 ## The coin flip's own seeded RNG (gameplay randomness, saved).
 var rng := RandomNumberGenerator.new()
+## The meal after the rogue meeting: prey taken from the pile so far
+## (cats and Fern) and the cats that have eaten.
+var meal_taken := 0
+var meal_done: Array[String] = []
 
 
 func _init(cfg: Dictionary = {}) -> void:
@@ -61,6 +79,8 @@ func _init(cfg: Dictionary = {}) -> void:
 
 func reset() -> void:
 	border_patrols = 0
+	meal_taken = 0
+	meal_done.clear()
 	lucky_chance = clampf(float(rescue().get("lucky_chance", 0.5)), 0.0, 1.0)
 	rng.seed = int(rescue().get("seed", 1))
 
@@ -71,6 +91,63 @@ func rescue() -> Dictionary:
 
 func rogue() -> Dictionary:
 	return config.get("rogue", {})
+
+
+func raid() -> Dictionary:
+	return config.get("raid", {})
+
+
+## Home with Wick and the tribe hasn't met about the rogues yet.
+func meeting_due(state) -> bool:
+	return state.get_flag("rescue") == "rescued" and not bool(state.get_flag("rogue_meeting"))
+
+
+func meeting_area() -> String:
+	return str(raid().get("meeting_area", "camp"))
+
+
+func meeting_cutscene() -> String:
+	return str(raid().get("meeting_cutscene", ""))
+
+
+## After the meeting, before bed: the tribe eats.
+func meal_time(state) -> bool:
+	return bool(state.get_flag("rogue_meeting")) and not bool(state.get_flag("raid_night"))
+
+
+func meal_config() -> Dictionary:
+	return raid().get("meal", {})
+
+
+## How many prey the pile holds during the meal: at least every eater plus
+## the reserve kept for Fern (`base` = the layout's prey, `most` = its max),
+## minus what has been taken since.
+func meeting_prey(base: int, most: int) -> int:
+	var cfg := meal_config()
+	var eaters := 0
+	for g in cfg.get("groups", []):
+		eaters += (g as Array).size()
+	var stocked := mini(most, maxi(base, eaters + int(cfg.get("reserve", 2))))
+	return maxi(0, stocked - meal_taken)
+
+
+## A cat took its prey from the pile.
+func npc_ate(id: String) -> void:
+	if not meal_done.has(id):
+		meal_done.append(id)
+	meal_taken += 1
+
+
+## Fern ate during the meal (`from_pile`: one prey fewer on the pile).
+func fern_ate(state, from_pile: bool) -> void:
+	if from_pile:
+		meal_taken += 1
+	state.set_flag("meal_eaten", true)
+
+
+## Bedtime after the meal (sleeping sets raid_night).
+func bedtime(state) -> bool:
+	return meal_time(state)
 
 
 ## The cat who goes missing ("wick").
@@ -126,7 +203,7 @@ func can_hide(state) -> bool:
 ## The deputy hands out no patrols while the story needs Fern elsewhere
 ## (the investigation, then until the rescue is settled).
 func blocks_patrols(state) -> bool:
-	return investigating(state) or rescue_pending(state)
+	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state)
 
 
 ## Fern told the deputy and the rescue isn't settled yet.
@@ -139,14 +216,25 @@ func is_night(state) -> bool:
 	return bool(state.get_flag("night"))
 
 
-## Sleeping in her nest now wakes her at night.
+## Sleeping in her nest now ends the day: before the rescue (wakes her at
+## night) or at bedtime after the rogue meeting.
 func can_rest(state) -> bool:
-	return rescue_pending(state) and not is_night(state)
+	return (rescue_pending(state) and not is_night(state)) or bedtime(state)
 
 
-## She slept: it's the middle of the night.
+## She slept: the middle of the night (the rescue), or the raid night.
 func rest(state) -> void:
+	if bedtime(state):
+		state.set_flag("raid_night", true)
+		return
 	state.set_flag("night", true)
+
+
+## The line on black for sleeping now (a strings.json key).
+func sleep_message_key(state) -> String:
+	if bedtime(state):
+		return str(raid().get("sleep_message", "story.raid_placeholder"))
+	return str(rescue().get("sleep_message", "story.sleep_message"))
 
 
 ## Out at night to get Wick (until caught or home).
@@ -184,6 +272,10 @@ func prison_area() -> String:
 
 ## The story goal for the hud (a strings.json key), or "".
 func goal_key(state) -> String:
+	if meal_time(state):
+		if bool(state.get_flag("meal_eaten")):
+			return str(raid().get("goal_rest", "story.goal_rest"))
+		return str(raid().get("goal_eat", "story.goal_eat"))
 	if sneaking(state):
 		return str(rescue().get("goal_rescue", "story.goal_rescue"))
 	if rescue_pending(state):
@@ -273,10 +365,14 @@ func following(state) -> bool:
 ## TODO(save): the save milestone (1.5) writes this next to
 ## GameState.save_data() and calls load_save_data() on load.
 func save_data() -> Dictionary:
-	return {"border_patrols": border_patrols, "rng_state": str(rng.state)}
+	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate()}
 
 
 func load_save_data(d: Dictionary) -> void:
 	border_patrols = maxi(0, int(d.get("border_patrols", 0)))
 	if d.has("rng_state"):
 		rng.state = int(str(d["rng_state"]))
+	meal_taken = maxi(0, int(d.get("meal_taken", 0)))
+	meal_done.clear()
+	for id in d.get("meal_done", []):
+		meal_done.append(str(id))

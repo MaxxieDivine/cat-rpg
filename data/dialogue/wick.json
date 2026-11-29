@@ -2,6 +2,7 @@
 	"start": "start",
 	"nodes": {
 		"start": {"branch": [
+			{"if": {"rescue": "rescued", "raid_night": false}, "next": "thanks"},
 			{"if": {"talked_wick": true}, "next": "repeat"},
 			{"next": "sleepiest"}
 		]},
@@ -22,6 +23,7 @@
 		"fern_share": {"speaker": "fern", "expression": "neutral", "text": "Bring it to {name_sorrel}.", "next": "good_one"},
 		"good_one": {"speaker": "wick", "expression": "annoyed", "text": "Ugh. Always the good one.", "next": "say_hi"},
 		"say_hi": {"speaker": "wick", "expression": "neutral", "text": "...Tell her I said hi.", "set": {"talked_wick": true}, "end": true},
+		"thanks": {"speaker": "wick", "expression": "happy", "text": "Thanks. I owe you one.", "end": true},
 		"repeat": {"branch": [
 			{"if": {"vole": "kept"}, "next": "repeat_kept"},
 			{"next": "repeat_shared"}

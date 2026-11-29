@@ -38,5 +38,15 @@
 		"prison_area": "prisoner_den",
 		"escape_to": ["camp", "from_hunting"],
 		"escape_message": "story.to_be_continued"
+	},
+	"_raid_note": "The rogue raid and rebuilding camp, Part A. Home with Wick (rescue = rescued), the meeting cutscene plays as soon as Fern stands in meeting_area (Larch on the rock, the tribe gathers in GatherArea: the cutscene's gather step); it sets rogue_meeting. Then the meal: meal.groups walk to the fresh-catch pile in turn (scripts/core/meal.gd), each takes one prey, eats beside it for eat_s and goes home; when the meeting starts the pile holds at least every eater plus reserve (left for Fern). Goal goal_eat until Fern eats (meal_eaten; already full counts), then goal_rest; sleeping in her nest sets raid_night and, until Part B, shows sleep_message on black and wakes her in the morning.",
+	"raid": {
+		"meeting_area": "camp",
+		"meeting_cutscene": "res://data/cutscenes/rogue_meeting.json",
+		"goal_eat": "story.goal_eat",
+		"goal_rest": "story.goal_rest",
+		"eat_first": "story.eat_first",
+		"sleep_message": "story.raid_placeholder",
+		"meal": {"groups": [["wick", "bram"], ["sorrel"], ["rook"]], "reserve": 2, "eat_s": 3.0, "speed": 40, "side_px": [-20, 22]}
 	}
 }

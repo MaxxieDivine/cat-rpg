@@ -20,7 +20,10 @@
 		"told_rook": {"type": "bool"},
 		"night": {"type": "bool"},
 		"log_watched": {"type": "bool"},
-		"rescue": {"type": "string", "values": ["rescued", "captured", "escaped"]}
+		"rescue": {"type": "string", "values": ["rescued", "captured", "escaped"]},
+		"rogue_meeting": {"type": "bool"},
+		"meal_eaten": {"type": "bool"},
+		"raid_night": {"type": "bool"}
 	},
 	"text_vars": {"patrol_mates": "your clanmates"},
 	"bonds": ["bram", "sorrel", "wick"],
