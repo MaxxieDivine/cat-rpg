@@ -51,6 +51,9 @@ func load_world(id: String, tuning: Dictionary = {}, conditions = null):
 		return null
 	if not d.has("id"):
 		d["id"] = id
+	if conditions != null and "damage" in conditions:
+		# Wrecked things look wrecked (scripts/core/camp_damage.gd).
+		d = conditions.damage.apply(d)
 	if conditions != null:
 		d["npcs"] = (d.get("npcs", []) as Array).filter(func(n: Dictionary) -> bool:
 			return (n.get("when", {}) as Dictionary).is_empty() or conditions.matches(n["when"]))

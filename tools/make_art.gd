@@ -81,6 +81,13 @@ const PAINTED := {
 	"den_wall_bramble_side": ["den_wall_bramble_side", 14, 32, 182],
 	"den_wall_bramble_bottom": ["den_wall_bramble_bottom", 32, 12, 183],
 	"ivy": ["ivy", 40, 18, 184],
+	"den_fern_torn": ["den_fern_torn", 72, 44, 91],
+	"lichen_torn": ["lichen_torn", 14, 7, 82],
+	"fern_scraps": ["fern_scraps", 22, 9, 191],
+	"fern_scraps_b": ["fern_scraps", 16, 7, 192],
+	"claw_marks": ["claw_marks", 16, 9],
+	"debris": ["debris", 26, 11, 193],
+	"debris_b": ["debris", 20, 10, 194],
 }
 
 ## Each area's baked floor: art/<name>.png -> the area file it is painted

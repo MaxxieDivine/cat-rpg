@@ -52,8 +52,16 @@ extends RefCounted
 ##   fern_ate()      Fern ate (meal_eaten): goal "Eat something, then rest."
 ##                   -> "Rest in the apprentices' den."
 ##   can_rest() / rest()   bedtime: sleeping in her nest sets raid_night
-##                   (Part B's raid starts there; until then a placeholder
-##                   line and a normal morning)
+##                   and night
+##
+## Part B, the night raid (data/story.json "raid"):
+##   raid_waking()   asleep on the raid night: the wake cutscene (crash,
+##                   shake, "A crash outside...") sets raid = woken
+##   start_raid()    stepping out into camp (raid = woken): raid = outside,
+##                   rogues_in_camp, every raid.damage id damaged
+##                   (scripts/core/camp_damage.gd, saved as camp_damage)
+##   absent()        the tribe (raid.asleep) is asleep in its dens
+##   the shove cutscene (any rogue) sets raid = shoved: "Wake the tribe!"
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const CONFIG_PATH := "res://data/story.json"
@@ -145,6 +153,38 @@ func fern_ate(state, from_pile: bool) -> void:
 	state.set_flag("meal_eaten", true)
 
 
+## The raid night is on (asleep, or the rogues are in camp).
+func raid_on(state) -> bool:
+	return bool(state.get_flag("raid_night")) and bool(state.get_flag("night"))
+
+
+## Asleep in her nest and the raid hasn't woken her yet.
+func raid_waking(state) -> bool:
+	return raid_on(state) and state.get_flag("raid") == null
+
+
+## Woken, still in her den: stepping into camp starts the raid.
+func raid_ready(state) -> bool:
+	return raid_on(state) and state.get_flag("raid") == "woken"
+
+
+## Fern steps outside: the rogues are at work and everything is wrecked.
+func start_raid(state) -> void:
+	state.set_flag("raid", "outside")
+	state.set_flag("rogues_in_camp", true)
+	for id in raid().get("damage", []):
+		state.damage.damage(str(id))
+
+
+func raid_cutscene(which: String) -> String:
+	return str(raid().get(which + "_cutscene", ""))
+
+
+## The rogues in camp (npc ids).
+func rogues() -> Array:
+	return raid().get("rogues", [])
+
+
 ## Bedtime after the meal (sleeping sets raid_night).
 func bedtime(state) -> bool:
 	return meal_time(state)
@@ -174,6 +214,8 @@ func border_marked(state, mates: Array) -> bool:
 ## Whether cat `id` is away from area `area` now (the missing cat is only
 ## in the rogue camp).
 func absent(state, id: String, area: String = "") -> bool:
+	if raid_on(state) and area == meeting_area() and (raid().get("asleep", []) as Array).has(id):
+		return true
 	if area != "" and area == camp_area():
 		return false
 	return id == missing_cat() and bool(state.get_flag("wick_missing"))
@@ -203,7 +245,7 @@ func can_hide(state) -> bool:
 ## The deputy hands out no patrols while the story needs Fern elsewhere
 ## (the investigation, then until the rescue is settled).
 func blocks_patrols(state) -> bool:
-	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state)
+	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state) or raid_on(state)
 
 
 ## Fern told the deputy and the rescue isn't settled yet.
@@ -226,6 +268,7 @@ func can_rest(state) -> bool:
 func rest(state) -> void:
 	if bedtime(state):
 		state.set_flag("raid_night", true)
+		state.set_flag("night", true)
 		return
 	state.set_flag("night", true)
 
@@ -272,6 +315,15 @@ func prison_area() -> String:
 
 ## The story goal for the hud (a strings.json key), or "".
 func goal_key(state) -> String:
+	if raid_on(state):
+		match state.get_flag("raid"):
+			"woken":
+				return str(raid().get("goal_outside", "story.goal_outside"))
+			"outside":
+				return str(raid().get("goal_stop", "story.goal_stop"))
+			"shoved":
+				return str(raid().get("goal_wake", "story.goal_wake_tribe"))
+		return ""
 	if meal_time(state):
 		if bool(state.get_flag("meal_eaten")):
 			return str(raid().get("goal_rest", "story.goal_rest"))

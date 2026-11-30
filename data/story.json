@@ -46,7 +46,18 @@
 		"goal_eat": "story.goal_eat",
 		"goal_rest": "story.goal_rest",
 		"eat_first": "story.eat_first",
-		"sleep_message": "story.raid_placeholder",
+		"sleep_message": "story.raid_sleep",
+		"_raid_b_note": "Part B. Sleeping sets raid_night and night; in her den the wake cutscene plays (raid = woken, goal_outside). Stepping into camp (meeting_area) starts the raid: raid = outside, rogues_in_camp, every damage id damaged, arrive said; the tribe (asleep) is in no camp; the rogues work (their layout entries, when rogues_in_camp). Interacting with a rogue plays shove_cutscene ($target = that rogue; raid = shoved, goal_wake); after that alone is said. Until Part C the shove ends with its then-line.",
+		"wake_cutscene": "res://data/cutscenes/raid_wake.json",
+		"shove_cutscene": "res://data/cutscenes/raid_shove.json",
+		"goal_outside": "story.goal_outside",
+		"goal_stop": "story.goal_stop",
+		"goal_wake": "story.goal_wake_tribe",
+		"arrive": "story.raid_arrive",
+		"alone": "story.raid_alone",
+		"asleep": ["bram", "sorrel", "wick", "larch", "rook"],
+		"rogues": ["slate", "rogue_a", "rogue_b"],
+		"damage": ["den_apprentices", "den_leader", "pile", "paths", "ground"],
 		"meal": {"groups": [["wick", "bram"], ["sorrel"], ["rook"]], "reserve": 2, "eat_s": 3.0, "speed": 40, "side_px": [-20, 22]}
 	}
 }

@@ -68,6 +68,7 @@ extends RefCounted
 ## rebuilds it from new settings (the den_interior.gd Inspector exports).
 
 const JsonData := preload("res://scripts/core/json_data.gd")
+const CampDamage := preload("res://scripts/core/camp_damage.gd")
 const Hunt := preload("res://scripts/core/hunt.gd")
 const HuntTuning := preload("res://scripts/core/hunt_tuning.gd")
 const PlayerState := preload("res://scripts/core/player_state.gd")
@@ -147,6 +148,10 @@ var spots: Array[Dictionary] = []
 ## "markers" (name -> [x, y]) and "zones" (name -> [x, y, w, h]).
 var markers: Dictionary = {}
 var zones: Dictionary = {}
+## Things that can be wrecked here (layout "damageables": {"id", "kind",
+## "at"}); their look comes from the layout through
+## scripts/core/camp_damage.gd apply(), is_damaged() says which are now.
+var damageables: Array[Dictionary] = []
 ## A den's room (den_layout.gd build()), or empty outdoors.
 var interior: Dictionary = {}
 var _den_tuning: Dictionary = {}
@@ -265,6 +270,10 @@ func _init(world_data: Dictionary = {}, tuning_data: Dictionary = {}) -> void:
 
 
 func _load(w: Dictionary, t: Dictionary) -> void:
+	if w.has("damageables") and not w.has("_damage_applied"):
+		# Nothing wrecked: intact looks, no debris (Areas.load_world applies
+		# GameState's camp damage before this).
+		w = CampDamage.new().apply(w)
 	var p: Dictionary = t.get("player", {})
 	walk_speed = float(p.get("walk_speed", walk_speed))
 	run_speed = float(p.get("run_speed", run_speed))
@@ -326,6 +335,16 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 			"perch": float(n.get("perch", 0)),
 			"rest": str(n.get("rest", "")),
 			"nest": int(n.get("nest", -1)),
+			# A cat Fern can walk up to that isn't for talking: interact
+			# gives this event (the raid's rogues: "shove").
+			"event": str(n.get("event", "")),
+			# Cosmetic, for the view: something in its mouth (an art key),
+			# and its work fx ("fern" bits, "dirt" clods).
+			"carry": str(n.get("carry", "")),
+			"work": str(n.get("work", "")),
+			# Cosmetic: its own fidgets instead of its cat's (cats.json).
+			"fidgets": n.get("fidgets", []),
+			"fidget_after_s": float(n.get("fidget_after_s", -1.0)),
 			"moving": false,
 			"distance": 0.0,
 		}
@@ -393,6 +412,8 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 	var mk: Dictionary = w.get("markers", {})
 	for n: String in mk:
 		markers[n] = _vec(mk[n])
+	for dm: Dictionary in w.get("damageables", []):
+		damageables.append({"id": str(dm.get("id", "")), "kind": str(dm.get("kind", "")), "at": _vec(dm.get("at", [0, 0]))})
 	var zn: Dictionary = w.get("zones", {})
 	for n: String in zn:
 		var r: Array = zn[n]
@@ -1144,10 +1165,19 @@ func interact(needs = null) -> Array[Dictionary]:
 		_begin_action("drink", drink_s, pond_point())
 		return [{"type": "drink", "pos": pond_point()}]
 	var npc := npc_by_id(focus_id)
+	if not npc.is_empty() and str(npc.get("event", "")) != "":
+		player_vel = Vector2.ZERO
+		return [{"type": npc["event"], "id": npc["id"], "pos": npc["pos"]}]
 	if npc.is_empty() or npc["dialogue"] == "":
 		return []
 	begin_talk(npc["id"])
 	return [{"type": "talk", "id": npc["id"], "dialogue": npc["dialogue"]}]
+
+
+## Whether damage id `id` is wrecked now (GameState's camp damage, through
+## `conditions`; with none, everything is intact).
+func is_damaged(dmg_id: String) -> bool:
+	return conditions != null and "damage" in conditions and conditions.damage.is_damaged(dmg_id)
 
 
 func is_talking() -> bool:
@@ -1198,7 +1228,7 @@ func spot_by_id(sid: String) -> Dictionary:
 ## True for NPCs Fern can walk up to and talk to (a dialogue file, not
 ## perched up on something).
 static func talkable(npc: Dictionary) -> bool:
-	return npc["dialogue"] != "" and npc.get("perch", 0.0) <= 0.0 and str(npc.get("mode", "")) == ""
+	return (npc["dialogue"] != "" or str(npc.get("event", "")) != "") and npc.get("perch", 0.0) <= 0.0 and str(npc.get("mode", "")) == ""
 
 
 ## The point on the pond's water edge nearest Fern (world px).

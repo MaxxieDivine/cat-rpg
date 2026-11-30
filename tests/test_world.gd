@@ -35,9 +35,11 @@ func _open_spot() -> void:
 func test_loads_from_data() -> void:
 	check_eq(w.size, Vector2(wdata["size"][0], wdata["size"][1]), "world size")
 	check_eq(w.npcs.size(), wdata["npcs"].size(), "npc count")
-	check(w.props.size() > wdata["props"].size(), "world.json props plus the tree line (%d)" % w.props.size())
-	for i in wdata["props"].size():
-		check_eq(w.props[i]["pos"], Vector2(wdata["props"][i]["pos"][0], wdata["props"][i]["pos"][1]), "prop %d in world.json order" % i)
+	# Raid debris ("only_damaged") isn't there while nothing is wrecked.
+	var intact: Array = wdata["props"].filter(func(p: Dictionary) -> bool: return not p.has("only_damaged"))
+	check(w.props.size() > intact.size(), "world.json props plus the tree line (%d)" % w.props.size())
+	for i in intact.size():
+		check_eq(w.props[i]["pos"], Vector2(intact[i]["pos"][0], intact[i]["pos"][1]), "prop %d in world.json order" % i)
 	var most := 0
 	for k in wdata["decor"]["items"]:
 		most += int(wdata["decor"]["items"][k])
@@ -269,7 +271,8 @@ func test_pacer_never_walks_into_the_player() -> void:
 
 
 func test_ground_decals_load() -> void:
-	check_eq(w.ground.size(), wdata.get("ground", []).size(), "ground decal count")
+	var intact: Array = wdata.get("ground", []).filter(func(g: Dictionary) -> bool: return not g.has("only_damaged"))
+	check_eq(w.ground.size(), intact.size(), "ground decal count (nothing wrecked)")
 
 
 func test_camera_follows_player() -> void:

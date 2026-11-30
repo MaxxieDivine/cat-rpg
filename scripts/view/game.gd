@@ -181,6 +181,10 @@ var cutscene = null
 ## The tribe's meal after the rogue meeting (scripts/core/meal.gd), or null
 ## (only in camp, only at meal time).
 var meal = null
+## Seconds of screen shake left (the raid's crash; cosmetic).
+var _shake_t := 0.0
+## The rogue Fern leapt at (frozen while the shove plays), or "".
+var _shove_target := ""
 var _message_t := 0.0
 ## Distance walked when the last footstep played (world px).
 var _step_at := 0.0
@@ -514,6 +518,11 @@ func _handle_patrol(events: Array[Dictionary]) -> void:
 ## area shown now. Camera limits follow the area. Needs, Player, flags and
 ## the time of day are untouched.
 func load_area(id: String, spawn_name: String) -> bool:
+	# The raid night: stepping out of the den, the rogues are at work and
+	# the camp is wrecked (data/story.json raid).
+	var raid_starts: bool = id == Story.meeting_area() and Story.raid_ready()
+	if raid_starts:
+		Story.start_raid()
 	var w = areas.load_world(id, tuning, GameState.state)
 	if w == null:
 		return false
@@ -558,6 +567,8 @@ func load_area(id: String, spawn_name: String) -> bool:
 	var arrive: Dictionary = w.arrival()
 	if not arrive.is_empty():
 		say(GameState.format_text(GameStrings.text(str(arrive.get("message", "")))))
+	if raid_starts:
+		say(GameState.format_text(GameStrings.text(str(Story.raid().get("arrive", "story.raid_arrive")))))
 	if metrics != null:
 		_update_camera(0.0)
 		world_view.camera_rect = camera_rect
@@ -672,6 +683,10 @@ func _update_camera(dt: float) -> void:
 	top_left = anchor + (top_left - world.player_pos).round()
 	camera_rect = world.camera_rect(vs, top_left + vs / 2.0)
 	camera.position = camera_rect.position
+	# A short shake (the raid's crash): whole world pixels, cosmetic.
+	camera.offset = Vector2.ZERO
+	if _shake_t > 0.0:
+		camera.offset = Vector2(randi_range(-2, 2), randi_range(-1, 1))
 
 
 func _talk_center() -> Vector2:
@@ -724,6 +739,7 @@ func _process(dt: float) -> void:
 	world_view.sync(dt)
 	_update_sound()
 	_message_t = maxf(0.0, _message_t - dt)
+	_shake_t = maxf(0.0, _shake_t - dt)
 	_place_overlays()
 	_update_fade()
 
@@ -736,13 +752,45 @@ func _check_story_scene() -> void:
 		return
 	if world.id == Story.meeting_area() and Story.meeting_due():
 		play_cutscene(Story.meeting_cutscene())
+	elif world.id == str(Story.rescue().get("rest_area", "apprentices_den")) and Story.raid_waking():
+		# The raid night: a crash wakes Fern in her nest.
+		play_cutscene(Story.raid_cutscene("wake"))
+
+
+## Shakes the screen for `seconds` (cosmetic).
+func shake(seconds: float) -> void:
+	_shake_t = maxf(_shake_t, seconds)
+
+
+## Fern walked up to a rogue in the raid and pressed interact: she leaps at
+## him and is shaken off (the shove cutscene, once); after that she knows
+## she can't stop them alone.
+func shove(ev: Dictionary) -> bool:
+	if in_cutscene() or travel.busy():
+		return false
+	if GameState.get_flag("raid") != "outside":
+		say(GameState.format_text(GameStrings.text(str(Story.raid().get("alone", "story.raid_alone")))))
+		return false
+	var data: Dictionary = Cutscene.load_file(Story.raid_cutscene("shove"))
+	if data.is_empty():
+		return false
+	_shove_target = str(ev.get("id", ""))
+	var npc: Dictionary = world.npc_by_id(_shove_target)
+	if npc.has("path"):
+		npc["wait"] = 1.0e9  # holds still while she leaps at him
+		npc["moving"] = false
+	return play_cutscene_data(Cutscene.bind(data, {"$target": _shove_target}))
 
 
 ## Plays cutscene `path` where Fern stands (no hiding). False if no file.
 func play_cutscene(path: String) -> bool:
+	return play_cutscene_data(Cutscene.load_file(path))
+
+
+## Plays cutscene `data` (a cutscene file's contents).
+func play_cutscene_data(data: Dictionary) -> bool:
 	if in_cutscene() or travel.busy():
 		return false
-	var data: Dictionary = Cutscene.load_file(path)
 	if data.is_empty():
 		return false
 	world.player_vel = Vector2.ZERO
@@ -1155,6 +1203,8 @@ func _handle(events: Array[Dictionary]) -> void:
 				hide_behind(ev)
 			"sneak":
 				sneak(ev)
+			"shove":
+				shove(ev)
 
 
 ## Quieter with distance from Fern; -80 dB (silent) past hunt.hear_px.
@@ -1244,6 +1294,11 @@ func _cutscene_events(events: Array[Dictionary]) -> void:
 				if dialogue.is_open:
 					_speaker = ""
 					dialogue.close()
+			"sound":
+				if sound != null:
+					sound.play(str(ev["name"]))
+			"shake":
+				shake(float(ev["s"]))
 			"end":
 				_speaker = ""
 				if dialogue.is_open:
@@ -1251,6 +1306,11 @@ func _cutscene_events(events: Array[Dictionary]) -> void:
 				var then: Dictionary = cutscene.then
 				cutscene = null
 				world.hiding = false
+				if _shove_target != "":
+					var rogue: Dictionary = world.npc_by_id(_shove_target)
+					if rogue.has("path"):
+						rogue["wait"] = float(rogue["pause"])
+					_shove_target = ""
 				GameState.changed.emit()
 				if meal == null and Story.meal_time() and world.id == Story.meeting_area():
 					# The meeting is over: the tribe goes to eat.

@@ -26,6 +26,7 @@ const SUITES := [
 	"res://tests/test_story.gd",
 	"res://tests/test_rescue.gd",
 	"res://tests/test_raid.gd",
+	"res://tests/test_raid_night.gd",
 	"res://tests/test_app_focus.gd",
 	"res://tests/app_smoke.gd",
 	"res://tests/dialogue_smoke.gd",
@@ -39,6 +40,7 @@ const SUITES := [
 	"res://tests/story_smoke.gd",
 	"res://tests/rescue_smoke.gd",
 	"res://tests/raid_smoke.gd",
+	"res://tests/raid_night_smoke.gd",
 	"res://tests/footsteps_smoke.gd",
 	"res://tests/perf_smoke.gd",
 ]

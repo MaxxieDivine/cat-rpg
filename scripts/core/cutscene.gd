@@ -24,7 +24,13 @@ extends RefCounted
 ##       the side nearest the marker, centre out: gather_slots(); Fern takes
 ##       the first), then all turn to the marker. Waits until all are there.
 ##       Reused by every tribe meeting (the raid's Parts A and D, 3.2).
+##   {"sound": name}  plays an sfx (data/audio.json; event "sound").
+##   {"shake": seconds}  shakes the screen (event "shake").
 ##   {"wait": seconds}  a pause.
+## A move's "to" may be a cat's id instead of a point: there, plus
+## "offset" [x, y] (x away from the cat on Fern's side). A face's "dir" may
+## be a cat's id: towards it. bind() fills "$name" strings (the rogue Fern
+## leapt at: "$target").
 ##   {"set": {flag: value}}  writes GameState flags.
 ## A file may also have "then": what game.gd does when the scene ends
 ## ({"area", "spawn", "message" (strings.json key), "lie", "wake"}: a fade
@@ -37,7 +43,7 @@ extends RefCounted
 ## (close the box: the next step isn't a line), {"type": "end"}.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
-const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather"]
+const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather", "sound", "shake"]
 ## Slot spacing in a gather zone (world px: across, row to row).
 const GATHER_GAP := Vector2(26, 18)
 
@@ -174,8 +180,20 @@ func _next() -> Array[Dictionary]:
 			ev.append({"type": "line_done"})
 		if s.has("set"):
 			state.apply_set(s["set"])
+		elif s.has("sound"):
+			ev.append({"type": "sound", "name": str(s["sound"])})
+		elif s.has("shake"):
+			ev.append({"type": "shake", "s": float(s["shake"])})
 		elif s.has("face"):
-			var d := 1 if int(s.get("dir", 1)) >= 0 else -1
+			var d := 1
+			if s.get("dir") is String:
+				var whom: Dictionary = world.npc_by_id(str(s["dir"]))
+				var from: Vector2 = world.player_pos
+				if str(s["face"]) != "fern":
+					from = world.npc_by_id(str(s["face"])).get("pos", from)
+				d = 1 if whom.get("pos", from).x >= from.x else -1
+			else:
+				d = 1 if int(s.get("dir", 1)) >= 0 else -1
 			if str(s["face"]) == "fern":
 				world.facing = d
 			else:
@@ -205,7 +223,7 @@ func _next() -> Array[Dictionary]:
 				return ev
 		elif s.has("move"):
 			_moving = str(s["move"])
-			var to := Vector2(float(s["to"][0]), float(s["to"][1]))
+			var to := _move_target(s)
 			if _moving == "fern":
 				world.walk_player(to, float(s.get("speed", 30)))
 			elif not world.send_npc(_moving, to, false, float(s.get("speed", 30))):
@@ -223,6 +241,42 @@ func _next() -> Array[Dictionary]:
 ## dialogue core does).
 func _format(text: String) -> String:
 	return state.format_text(text) if state != null and state.has_method("format_text") else text
+
+
+## Where a move step goes: a point, or a cat ("to": id) plus "offset".
+func _move_target(s: Dictionary) -> Vector2:
+	if s["to"] is Array:
+		return Vector2(float(s["to"][0]), float(s["to"][1]))
+	var whom: Dictionary = world.npc_by_id(str(s["to"]))
+	var at: Vector2 = whom.get("pos", world.player_pos)
+	var off := Vector2.ZERO
+	if s.get("offset") is Array:
+		off = Vector2(float(s["offset"][0]), float(s["offset"][1]))
+	var mover: Vector2 = world.player_pos if str(s["move"]) == "fern" else world.npc_by_id(str(s["move"])).get("pos", at)
+	var side := 1.0 if mover.x >= at.x else -1.0
+	return (at + Vector2(off.x * side, off.y)).round()
+
+
+## A copy of cutscene `data` with every "$name" string in `vars` filled in
+## ({"$target": "slate"}).
+static func bind(data: Dictionary, vars: Dictionary) -> Dictionary:
+	return _bind(data, vars)
+
+
+static func _bind(v: Variant, vars: Dictionary) -> Variant:
+	if v is String and vars.has(v):
+		return vars[v]
+	if v is Array:
+		var out: Array = []
+		for x in v:
+			out.append(_bind(x, vars))
+		return out
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _bind(v[k], vars)
+		return out
+	return v
 
 
 ## Slots for `n` cats in `zone` (world px): rows of as many as fit
@@ -317,8 +371,8 @@ static func check(data: Dictionary, speakers: Dictionary, st) -> Array[String]:
 			for f: String in s["set"]:
 				if not st.is_valid_value(f, s["set"][f]):
 					errs.append("step %d: bad flag %s = %s" % [i, f, s["set"][f]])
-		if s.has("move") and not (s.get("to") is Array and (s["to"] as Array).size() == 2):
-			errs.append("step %d: move needs \"to\": [x, y]" % i)
+		if s.has("move") and not ((s.get("to") is Array and (s["to"] as Array).size() == 2) or s.get("to") is String):
+			errs.append("step %d: move needs \"to\": [x, y] or a cat" % i)
 		if s.has("place") and not (s.get("at") is Array and (s["at"] as Array).size() == 2):
 			errs.append("step %d: place needs \"at\": [x, y]" % i)
 		if s.has("gather") and not (s["gather"] is Array and s.has("zone")):

@@ -175,6 +175,8 @@ func test_every_cat_has_a_name_and_a_rank() -> void:
 	var world := JsonData.load_dict("res://data/world.json")
 	check_eq(names.cat_ids()[0], names.player_speaker(), "the player comes first")
 	for npc: Dictionary in world["npcs"]:
+		if npc.has("event"):
+			continue  # the raid's rogues aren't tribe cats
 		check(s.has_cat(npc["id"]), "%s can be renamed" % npc["id"])
 	for id in names.cat_ids():
 		check(s.get_cat_name(id) != "", "%s has a name" % id)

@@ -18,6 +18,7 @@ extends Node2D
 
 const AssetCatalog := preload("res://scripts/core/asset_catalog.gd")
 const CatAnim := preload("res://scripts/view/cat_anim.gd")
+const JsonData := preload("res://scripts/core/json_data.gd")
 
 @export var npc_id := ""
 @export var display_name := ""
@@ -42,6 +43,14 @@ var _idle := 0.0
 var _next_fidget := 0
 var _fidgets: Array = []
 var _fidget_after := 4.0
+## What it carries in its mouth (world.json "carry": a rogue dragging
+## prey; shown while it walks right, towards the camp entrance), or null.
+var carried: Sprite2D
+## Bits flying while it works and stands still (world.json "work": "fern"
+## torn fronds, "dirt" clods), or null.
+var work_bits: CPUParticles2D
+## Mouth offset from the feet (facing right), as Fern's (tuning hunt.mouth_px).
+var _mouth := Vector2(9, -6)
 
 
 func setup(npc: Dictionary, speaker: Dictionary, tuning: Dictionary) -> void:
@@ -62,6 +71,11 @@ func setup(npc: Dictionary, speaker: Dictionary, tuning: Dictionary) -> void:
 		var spec := CatAnim.cat_spec(npc_id)
 		_fidgets = spec.get("fidgets", [])
 		_fidget_after = float(spec.get("fidget_after_s", _fidget_after))
+		# A layout may give it its own (a rogue yowling at its work).
+		if not (npc.get("fidgets", []) as Array).is_empty():
+			_fidgets = npc["fidgets"]
+		if float(npc.get("fidget_after_s", -1.0)) >= 0.0:
+			_fidget_after = float(npc["fidget_after_s"])
 		_idle = _phase
 		# A layout may give a cat another resting pose (Wick lying in the
 		# rogue camp: "rest": "sleep").
@@ -70,6 +84,7 @@ func setup(npc: Dictionary, speaker: Dictionary, tuning: Dictionary) -> void:
 			cat.set_rest(rest_anim)
 		sprite = cat
 		add_child(sprite)
+		_setup_extras(npc, tuning)
 		return
 	sprite = Sprite2D.new()
 	sprite.name = "Sprite"
@@ -86,11 +101,53 @@ func setup(npc: Dictionary, speaker: Dictionary, tuning: Dictionary) -> void:
 	add_child(sprite)
 
 
+## The carried prey and the work bits (raid rogues).
+func _setup_extras(npc: Dictionary, tuning: Dictionary) -> void:
+	var mp: Array = tuning.get("hunt", {}).get("mouth_px", [9, -6])
+	_mouth = Vector2(float(mp[0]), float(mp[1]))
+	var carry := str(npc.get("carry", ""))
+	if carry != "":
+		carried = Sprite2D.new()
+		carried.name = "Carried"
+		carried.texture = AssetCatalog.texture(carry)
+		carried.centered = false
+		carried.offset = -(carried.texture.get_size() / 2.0).floor()
+		add_child(carried)
+	var work := str(npc.get("work", ""))
+	if work != "":
+		var pal: Dictionary = JsonData.load_dict("res://data/palette.json")
+		work_bits = CPUParticles2D.new()
+		work_bits.name = "WorkBits"
+		work_bits.amount = 6
+		work_bits.lifetime = 0.6
+		work_bits.local_coords = false
+		work_bits.direction = Vector2(0, -1)
+		work_bits.spread = 70.0
+		work_bits.gravity = Vector2(0, 60)
+		work_bits.initial_velocity_min = 14.0
+		work_bits.initial_velocity_max = 26.0
+		var cols: Array = pal.get("leaf", ["#437b44"]) if work == "fern" else pal.get("dirt", ["#9c7a52"])
+		var g := Gradient.new()
+		g.set_color(0, Color(str(cols[mini(2, cols.size() - 1)])))
+		g.set_color(1, Color(str(cols[0])))
+		work_bits.color_ramp = g
+		work_bits.color = Color.WHITE
+		add_child(work_bits)
+
+
 ## Copies the NPC's state onto the sprite. `near` = Fern is in talk range.
 func sync(npc: Dictionary, dt: float, near: bool, talking: bool) -> void:
 	_t += dt
 	# A cutscene may change the pose (Wick getting up: "pose" steps).
 	behavior = str(npc.get("behavior", behavior))
+	var face := int(npc.get("facing", 1))
+	if carried != null:
+		carried.visible = face > 0
+		carried.position = Vector2(_mouth.x * face, _mouth.y).round()
+		carried.flip_h = face < 0
+	if work_bits != null:
+		work_bits.emitting = not npc.get("moving", false)
+		work_bits.position = Vector2(10.0 * face, -3.0)
 	if cat != null:
 		var r := str(npc.get("rest", ""))
 		if r != "" and r != cat.rest:

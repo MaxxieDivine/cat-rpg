@@ -7,6 +7,8 @@
 		{"id": "night_log", "label": "Night: at the log", "base": "rest", "flags": {"night": true, "log_watched": true}, "area": "rogue_camp", "pos": [112, 201], "facing": 1},
 		{"id": "prisoner_den", "label": "Prisoner den", "base": "night_log", "flags": {"rescue": "captured"}, "area": "prisoner_den", "spawn": "nest", "wake": "story.prison_wake"},
 		{"id": "home_with_wick", "label": "Home with Wick", "base": "rest", "flags": {"night": false, "log_watched": true, "rescue": "rescued", "wick_missing": false}, "area": "camp", "spawn": "from_hunting"},
-		{"id": "after_meeting", "label": "After the meeting", "base": "home_with_wick", "flags": {"rogue_meeting": true}, "area": "camp", "pos": [452, 204], "facing": -1}
+		{"id": "after_meeting", "label": "After the meeting", "base": "home_with_wick", "flags": {"rogue_meeting": true}, "area": "camp", "pos": [452, 204], "facing": -1},
+		{"id": "raid_wake", "label": "Raid: waking up", "base": "after_meeting", "flags": {"meal_eaten": true, "raid_night": true, "night": true}, "area": "apprentices_den", "spawn": "nest"},
+		{"id": "raid_clearing", "label": "Raid: in the clearing", "base": "raid_wake", "flags": {"raid": "woken"}, "area": "camp", "pos": [470, 232], "facing": -1}
 	]
 }
