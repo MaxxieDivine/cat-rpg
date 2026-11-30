@@ -77,6 +77,33 @@ func fern_ate(from_pile: bool) -> void:
 		changed.emit()
 
 
+## The raid, Part B: see scripts/core/story.gd.
+func raid_on() -> bool:
+	return story.raid_on(GameState.state)
+
+
+func raid_waking() -> bool:
+	return story.raid_waking(GameState.state)
+
+
+func raid_ready() -> bool:
+	return story.raid_ready(GameState.state)
+
+
+func start_raid() -> void:
+	story.start_raid(GameState.state)
+	GameState.changed.emit()
+	changed.emit()
+
+
+func raid_cutscene(which: String) -> String:
+	return story.raid_cutscene(which)
+
+
+func rogues() -> Array:
+	return story.rogues()
+
+
 func bedtime() -> bool:
 	return story.bedtime(GameState.state)
 

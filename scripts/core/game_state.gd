@@ -18,6 +18,7 @@ extends RefCounted
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const Names := preload("res://scripts/core/names.gd")
+const CampDamage := preload("res://scripts/core/camp_damage.gd")
 const STATE_PATH := "res://data/state.json"
 ## Placeholders dialogue text may use (format_text()): {player_name},
 ## {name_<id>} for every cat in naming.json, and the text variables
@@ -38,6 +39,8 @@ var text_vars: Dictionary = {}
 ## starting name of a cat whose name isn't built from words yet ("Bram");
 ## it is cleared once the cat is renamed.
 var cats: Dictionary = {}
+## What is wrecked (scripts/core/camp_damage.gd); saved as "camp_damage".
+var damage = CampDamage.new()
 ## The player's name parts and rank (shortcuts into `cats`).
 var prefix_id: String:
 	get:
@@ -67,6 +70,7 @@ func _init(defs: Dictionary = {}) -> void:
 ## Back to a new game: no flags, every bond 0, the start name.
 func reset() -> void:
 	flags = {}
+	damage.clear()
 	bonds = {}
 	text_vars = text_var_defaults.duplicate()
 	for id in bond_ids:
@@ -193,7 +197,7 @@ func format_text(text: String) -> String:
 ## ranks. TODO(save): the save milestone (1.5) writes this (with
 ## Story.save_data()) and calls load_save_data() on load.
 func save_data() -> Dictionary:
-	return {"flags": flags.duplicate(true), "bonds": bonds.duplicate(), "cats": cats.duplicate(true)}
+	return {"flags": flags.duplicate(true), "bonds": bonds.duplicate(), "cats": cats.duplicate(true), "camp_damage": damage.save_data()}
 
 
 ## Restores save_data(). Unknown flags, bad values and unknown bond cats are
@@ -203,6 +207,7 @@ func load_save_data(d: Dictionary) -> void:
 	for name: String in saved_flags:
 		if is_valid_value(name, saved_flags[name]):
 			flags[name] = saved_flags[name]
+	damage.load_save_data(d.get("camp_damage", {}))
 	var saved_bonds: Dictionary = d.get("bonds", {})
 	for id: String in saved_bonds:
 		if bonds.has(id):

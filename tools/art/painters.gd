@@ -374,6 +374,138 @@ func den_fern(w: int, h: int, seed: int, gap: int = 34, gap_h: int = 22) -> Imag
 	return img
 
 
+## The apprentices' den after the raid: the fern clump with ragged holes
+## torn out of it (see-through), dark claw gashes and broken fronds
+## hanging off the edge of the entrance.
+func den_fern_torn(w: int, h: int, seed: int, gap: int = 34, gap_h: int = 22) -> Image:
+	var img := den_fern(w, h, seed, gap, gap_h)
+	var leaf := ramp("leaf")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + 1000
+	# Holes: big ragged bites torn through to the dark inside (one out of
+	# the top edge), rimmed with pale, freshly torn fronds.
+	var holes: Array = [[Vector2(w * 0.3, 2.0), Vector2(10.0, 7.0)]]
+	for i in 4:
+		holes.append([Vector2(rng.randf_range(w * 0.12, w * 0.88), rng.randf_range(h * 0.15, h * 0.48)),
+			Vector2(rng.randf_range(6.0, 9.0), rng.randf_range(4.0, 6.0))])
+	for hole in holes:
+		var ctr: Vector2 = hole[0]
+		var rad: Vector2 = hole[1]
+		for y in h:
+			for x in w:
+				var q := ((Vector2(x, y) + Vector2(0.5, 0.5) - ctr) / rad).length()
+				if img.get_pixel(x, y).a == 0.0:
+					continue
+				if q < 0.72 - 0.2 * dither(x, y):
+					# Torn through: the dark inside of the den shows.
+					img.set_pixel(x, y, c("ink") if y > 3 else Color(0, 0, 0, 0))
+				elif q < 1.0:
+					img.set_pixel(x, y, leaf[4] if dither(x, y) < 0.6 else leaf[3])
+	# Claw gashes: three short slanting strokes, twice.
+	for k in 2:
+		var at := Vector2i(rng.randi_range(8, w - 16), rng.randi_range(h / 2, h - gap_h / 2 - 2))
+		for line in 3:
+			for t in 6:
+				var p := at + Vector2i(line * 3 + t / 2, t)
+				if p.x >= 0 and p.x < w and p.y >= 0 and p.y < h and img.get_pixelv(p).a > 0.0:
+					img.set_pixelv(p, c("ink"))
+	# Broken fronds hanging into the doorway.
+	var cx := w / 2
+	for i in 5:
+		var x := cx - gap / 2 + rng.randi_range(2, gap - 3)
+		var top := h - gap_h - 1
+		for y in range(top, top + rng.randi_range(3, 8)):
+			if y >= 0 and y < h:
+				img.set_pixel(x, y, leaf[2] if y % 2 == 0 else leaf[1])
+	return img
+
+
+## The lichen curtain torn down: only stubs left along the top.
+func lichen_torn(w: int, h: int, seed: int) -> Image:
+	var img := lichen(w, h, seed)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + 1000
+	for x in w:
+		var keep := rng.randi_range(1, 3) if rng.randf() < 0.8 else h
+		for y in range(keep, h):
+			img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return img
+
+
+## Torn fern and moss scattered on the ground (after the raid): little
+## frond pieces in two greens, a few with a dark stem.
+func fern_scraps(w: int, h: int, seed: int) -> Image:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var leaf := ramp("leaf")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for i in int(w * h / 8):
+		var p := Vector2i(rng.randi_range(1, w - 3), rng.randi_range(1, h - 2))
+		var col: Color = leaf[rng.randi_range(2, 4)]
+		img.set_pixelv(p, col)
+		if rng.randf() < 0.6:
+			img.set_pixelv(p + Vector2i(1, 0), leaf[1])
+		if rng.randf() < 0.3:
+			img.set_pixelv(p + Vector2i(1, 1), leaf[0])
+	return img
+
+
+## Claw marks raked into the grass: three parallel slanting furrows of bare
+## dirt with a dark edge.
+func claw_marks(w: int, h: int) -> Image:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var dirt := ramp("dirt")
+	for line in 3:
+		for t in range(0, w - 6):
+			var x := t + line * 2
+			var y := int(roundf(float(t) * float(h - 5) / float(w - 6))) + line * 2
+			if x >= w or y + 1 >= h:
+				continue
+			var tip := t < 2 or t > w - 9
+			img.set_pixel(x, y, c("dirt_edge"))
+			if not tip:
+				img.set_pixel(x, y + 1, dirt[0] if (t + line) % 3 else dirt[1])
+	return img
+
+
+## Broken branches thrown across a path: a few crossing sticks in bark
+## browns with snapped pale ends and a leaf or two, outlined.
+func debris(w: int, h: int, seed: int) -> Image:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var bark := ramp("bark")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	for i in 5:
+		# Each stick crosses the middle at its own slant.
+		var mid := Vector2(rng.randf_range(w * 0.3, w * 0.7), rng.randf_range(h * 0.35, h * 0.7))
+		var dir := Vector2.from_angle(deg_to_rad(rng.randf_range(-40.0, 40.0) + (180.0 if i % 2 else 0.0)))
+		var half := rng.randf_range(w * 0.22, w * 0.45)
+		var a := mid - dir * half
+		var b := mid + dir * half
+		var n := int(a.distance_to(b))
+		for t in n + 1:
+			var p := Vector2i(a.lerp(b, float(t) / maxf(1.0, n)).round())
+			if p.x < 1 or p.y < 1 or p.x >= w - 1 or p.y >= h - 1:
+				continue
+			var col: Color = bark[2] if (t + i) % 4 else bark[1]
+			if t == 0 or t == n:
+				col = c("dirt.2")
+			img.set_pixelv(p, col)
+			mask[p.y * w + p.x] = 1
+			# Two pixels thick: the lower row in shade.
+			if p.y + 1 < h - 1 and img.get_pixelv(p + Vector2i(0, 1)).a == 0.0:
+				img.set_pixelv(p + Vector2i(0, 1), bark[1])
+				mask[(p.y + 1) * w + p.x] = 1
+	for i in 3:
+		var p := Vector2i(rng.randi_range(2, w - 3), rng.randi_range(1, h / 2))
+		img.set_pixelv(p, c("leaf.2"))
+		mask[p.y * w + p.x] = 1
+	_outline(img, mask, c("ink"))
+	return img
+
+
 ## Periodic soft noise 0..1 (tiles every `w` x `h` px).
 static func _wrap_noise(x: float, y: float, w: float, h: float, a: float, b: float) -> float:
 	var u := TAU * x / w

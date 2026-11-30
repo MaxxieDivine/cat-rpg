@@ -1,0 +1,14 @@
+{
+	"id": "raid_wake",
+	"_note": "The rogue raid, Part B: asleep in her nest on the raid night, a crash and a shake wake Fern (sets raid = woken; goal: Go outside.).",
+	"steps": [
+		{"wait": 0.4},
+		{"sound": "crash"},
+		{"shake": 0.6},
+		{"wait": 0.7},
+		{"sound": "yowl"},
+		{"wait": 0.5},
+		{"say": "fern", "expression": "sad", "text": "A crash outside. Yowling. Something is tearing at the den walls."},
+		{"set": {"raid": "woken"}}
+	]
+}

@@ -146,9 +146,13 @@ func test_every_preset_loads() -> void:
 		var p: Dictionary = sp.resolved(id)
 		check_eq(g.world.id, str(p["area"]), "%s: area" % id)
 		for f: String in p.get("flags", {}):
-			check_eq(GameState.get_flag(f), p["flags"][f], "%s: %s" % [id, f])
-		# Home with Wick, the rogue meeting starts by itself (test_raid.gd).
-		check(Story.meeting_due() or (not g.in_cutscene() and not g.is_talking()), "%s: nothing playing" % id)
+			var want: Variant = p["flags"][f]
+			if f == "raid" and want == "woken" and g.world.id == "camp":
+				want = "outside"  # stepping into camp starts the raid (test_raid_night.gd)
+			check_eq(GameState.get_flag(f), want, "%s: %s" % [id, f])
+		# Story scenes that start by themselves: the rogue meeting
+		# (test_raid.gd), the raid waking Fern (test_raid_night.gd).
+		check(Story.meeting_due() or Story.raid_waking() or (not g.in_cutscene() and not g.is_talking()), "%s: nothing playing" % id)
 	check(not g.jump_to("no_such_preset"), "unknown preset refused")
 	_close(app)
 

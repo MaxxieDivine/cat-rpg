@@ -190,7 +190,8 @@ func test_the_door_prompt_keeps_clear_of_the_cats() -> void:
 	var w = areas.load_world("camp", tuning)
 	var sp: Dictionary = w.spot_by_id("apprentices_den_door")
 	for npc: Dictionary in w.npcs:
-		if World.talkable(npc):
+		# (A raid rogue tearing at the den is meant to be by its door.)
+		if World.talkable(npc) and str(npc.get("event", "")) == "":
 			var gap: float = maxf(0.0, maxf(npc["rect"].position.y - sp["rect"].end.y, sp["rect"].position.y - w.npc_zone(npc).end.y))
 			gap = maxf(gap, maxf(w.npc_zone(npc).position.x - sp["rect"].end.x, sp["rect"].position.x - w.npc_zone(npc).end.x))
 			check(gap > sp["talk_radius"] + npc["talk_radius"] + w.player_footprint.x, "%s far from the den door (%s px)" % [npc["id"], gap])

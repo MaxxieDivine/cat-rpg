@@ -50,6 +50,7 @@ signal rustled(kind: String)
 const AssetCatalog := preload("res://scripts/core/asset_catalog.gd")
 const JsonData := preload("res://scripts/core/json_data.gd")
 const NpcScene := preload("res://scenes/npc.tscn")
+const DamageableScript := preload("res://scripts/view/damageable.gd")
 const DenScene := preload("res://scenes/den_interior.tscn")
 const PileScene := preload("res://scenes/fresh_catch_pile.tscn")
 const ExitScene := preload("res://scenes/area_exit.tscn")
@@ -424,6 +425,16 @@ func _make_markers() -> void:
 		m.name = n
 		m.position = world.markers[n]
 		markers.add_child(m)
+	# Wreckable things (the raid): one Damageable node each.
+	if not world.damageables.is_empty():
+		var dm := Node2D.new()
+		dm.name = "Damageables"
+		markers.add_child(dm)
+		for d: Dictionary in world.damageables:
+			var n := Node2D.new()
+			n.set_script(DamageableScript)
+			n.setup(d, world.is_damaged(d["id"]))
+			dm.add_child(n)
 	for n: String in world.zones:
 		var r: Rect2 = world.zones[n]
 		var m := Marker2D.new()

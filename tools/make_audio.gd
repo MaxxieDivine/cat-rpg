@@ -44,6 +44,8 @@ func _initialize() -> void:
 	for i in 2:
 		ok = _save("sfx/squeak_%d" % (i + 1), _squeak(i)) and ok
 	ok = _save("sfx/pounce", _pounce()) and ok
+	ok = _save("sfx/crash", _crash()) and ok
+	ok = _save("sfx/yowl", _yowl()) and ok
 	ok = _save("sfx/catch", _notes([880.0, 1320.0, 1760.0], 0.05, 0.35)) and ok
 	ok = _save("ui/open", _notes([660.0, 990.0], 0.05, 0.35)) and ok
 	ok = _save("ui/move", _tick(1500.0, 0.03, 0.25)) and ok
@@ -279,6 +281,36 @@ func _pounce() -> PackedFloat32Array:
 		var u := float(i) / b.size()
 		b[i] = (b[i] - lo[i]) * sin(PI * u) * (0.4 + u)
 	_lowpass(b, 4000.0)
+	return _normalize(b, 0.5)
+
+
+## The raid: something heavy tearing into the den outside, a low thump and
+## a burst of snapping twigs.
+func _crash() -> PackedFloat32Array:
+	_rng.seed = 1300
+	var b := _noise(0.9)
+	var lo := b.duplicate()
+	_lowpass(lo, 300.0)
+	for i in b.size():
+		var u := float(i) / b.size()
+		var snaps := 0.35 + 0.65 * absf(sin(u * 61.0) * sin(u * 23.0))
+		b[i] = lo[i] * 3.0 * exp(-u * 6.0) + (b[i] - lo[i]) * snaps * exp(-u * 4.0) * minf(1.0, u * 60.0)
+	_tone(b, 0.0, 0.5, 55.0, 0.6, 0.004, 7.0, [1.0, 0.5], false)
+	_lowpass(b, 3500.0)
+	return _normalize(b, 0.7)
+
+
+## A rogue's yowl: a wavering, falling cry.
+func _yowl() -> PackedFloat32Array:
+	var b := _buf(0.9)
+	var phase := 0.0
+	for i in b.size():
+		var u := float(i) / b.size()
+		var hz := 620.0 - 260.0 * u + 30.0 * sin(u * 38.0)
+		phase += TAU * hz / RATE
+		var env := minf(1.0, u * 8.0) * pow(1.0 - u, 1.4)
+		b[i] = (sin(phase) + 0.45 * sin(phase * 2.0) + 0.2 * sin(phase * 3.0)) * env
+	_lowpass(b, 2600.0)
 	return _normalize(b, 0.5)
 
 

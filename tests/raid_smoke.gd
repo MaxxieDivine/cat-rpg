@@ -5,8 +5,9 @@ extends "res://tests/test_base.gd"
 ##   every line by E; then the goal "Eat something, then rest.", the tribe
 ##   walks to the pile in turn and the pile goes down; the nest says to eat
 ##   first; Fern eats from the pile (normal interact); "Rest in the
-##   apprentices' den."; sleeping in the nest -> "To be continued: the
-##   raid" on black -> morning in the den; the flags survive the save hook;
+##   apprentices' den."; sleeping in the nest -> the sleep line on black ->
+##   the raid night begins (Part B: raid_night_smoke.gd); the flags survive
+##   the save hook;
 ## - touch on a phone: the meeting by taps, eating by the paw button;
 ## - gamepad: the meeting by South;
 ## - the "After the meeting" preset: in the clearing, ready to eat.
@@ -116,7 +117,7 @@ func test_meeting_meal_and_bedtime_by_keyboard() -> void:
 	await _frames(2)
 	check(g.travel.busy(), "she curls up")
 	await _until(func() -> bool: return g.travel.phase == "message", 5000)
-	check_eq(g.fade_message.text, _text("story.raid_placeholder"), "To be continued: the raid")
+	check_eq(g.fade_message.text, _text("story.raid_sleep"), "she drifts off")
 	if not is_headless():
 		_save(await _screen(), "raid_bedtime_desktop")
 	_key(KEY_E)
@@ -124,8 +125,9 @@ func test_meeting_meal_and_bedtime_by_keyboard() -> void:
 	check_eq(g.world.id, "apprentices_den", "wakes in the den")
 	check(g.world.player_pos.distance_to(g.world.spawns["nest"]["pos"]) < 1.0, "in her nest")
 	check_eq(GameState.get_flag("raid_night"), true, "raid_night")
-	check(not g.world.is_night, "a normal morning (until Part B)")
-	check(not g.goal_label.visible, "no goal")
+	check(g.world.is_night, "the raid night (Part B: raid_night_smoke.gd)")
+	await _frames(3)
+	check(g.in_cutscene(), "the raid wakes her")
 	# The save hook.
 	var saved := JSON.stringify({"state": GameState.state.save_data(), "story": Story.save_data()})
 	GameState.reset()

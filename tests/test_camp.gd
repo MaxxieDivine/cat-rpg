@@ -200,7 +200,7 @@ func test_landmark_prompts_keep_clear_of_the_cats() -> void:
 	for sp: Dictionary in w.spots:
 		var area: Rect2 = sp["rect"].grow(sp["talk_radius"] + w.player_footprint.x)
 		for npc: Dictionary in w.npcs:
-			if not World.talkable(npc):
+			if not World.talkable(npc) or str(npc.get("event", "")) != "":
 				continue
 			var zone: Rect2 = w.npc_zone(npc)
 			var both := 0

@@ -29,7 +29,10 @@
 		{"id": "sorrel", "art": "cat.sorrel.sleep", "pos": [172, 128], "footprint": [22, 5], "talk_radius": 22, "behavior": "lie", "facing": 1, "dialogue": "res://data/dialogue/sorrel.json", "gift": "hunt.sorrel_thanks"},
 		{"id": "wick", "art": "cat.wick.idle", "path": [[542, 224], [584, 224], [584, 236], [542, 236]], "speed": 18, "pause": 0.7, "footprint": [16, 5], "talk_radius": 22, "behavior": "pace", "dialogue": "res://data/dialogue/wick.json"},
 		{"id": "larch", "art": "cat.larch.idle", "pos": [448, 134], "perch": 37, "footprint": [16, 5], "talk_radius": 22, "behavior": "stand", "facing": -1},
-		{"id": "rook", "art": "cat.rook.sit", "pos": [502, 170], "footprint": [14, 5], "talk_radius": 22, "behavior": "sit", "facing": -1, "dialogue": "res://data/dialogue/rook.json", "when": {"night": false}}
+		{"id": "rook", "art": "cat.rook.sit", "pos": [502, 170], "footprint": [14, 5], "talk_radius": 22, "behavior": "sit", "facing": -1, "dialogue": "res://data/dialogue/rook.json", "when": {"night": false}},
+		{"id": "slate", "art": "cat.slate.idle", "path": [[548, 116], [564, 114]], "speed": 12, "pause": 1.1, "footprint": [16, 5], "talk_radius": 20, "behavior": "pace", "facing": 1, "event": "shove", "work": "fern", "fidgets": ["meow"], "fidget_after_s": 0.5, "when": {"rogues_in_camp": true}},
+		{"id": "rogue_a", "art": "cat.rogue_a.idle", "path": [[132, 248], [236, 258]], "speed": 22, "pause": 0.6, "footprint": [16, 5], "talk_radius": 20, "behavior": "pace", "event": "shove", "carry": "life.mouse_carried", "when": {"rogues_in_camp": true}},
+		{"id": "rogue_b", "art": "cat.rogue_b.sit", "pos": [392, 246], "footprint": [18, 5], "talk_radius": 20, "behavior": "sit", "facing": -1, "event": "shove", "work": "dirt", "when": {"rogues_in_camp": true}}
 	],
 	"spots": [
 		{"id": "leaders_den", "rect": [431, 169, 14, 1], "talk_radius": 8, "prompt": [438, 154], "message": "camp.leaders_den"},
@@ -39,6 +42,8 @@
 	"barriers": [
 		{"rect": [694, 188, 8, 56], "message": "story.stay_in_camp", "only_when": {"told_rook": true, "night": false, "rescue": null}}
 	],
+	"_damage_note": "The rogue raid (Part B): what can be wrecked here (scripts/core/camp_damage.gd). Props with 'damage' swap to their torn art, things with 'only_damaged' are only there while that id is damaged, the pile is empty while 'pile' is.",
+	"damageables": [{"id": "den_apprentices", "kind": "den", "at": [600, 96]}, {"id": "den_leader", "kind": "den", "at": [438, 168]}, {"id": "pile", "kind": "pile", "at": [104, 194]}, {"id": "paths", "kind": "paths", "at": [400, 222]}, {"id": "ground", "kind": "ground", "at": [410, 240]}],
 	"markers": {"MeetingSpot": [448, 134], "DeputySpot": [502, 170], "PatrolMeet": [652, 212]},
 	"zones": {"GatherArea": [404, 184, 96, 40]},
 	"path": {
@@ -53,11 +58,24 @@
 		"lap_radius": 40,
 		"drink_radius": 12
 	},
-	"fresh_catch": {"art": "prop.fresh_catch", "pos": [104, 194], "footprint": [18, 5], "talk_radius": 22, "prey": 5, "max": 8, "shadow": "shadow.m"},
+	"fresh_catch": {"art": "prop.fresh_catch", "pos": [104, 194], "footprint": [18, 5], "talk_radius": 22, "prey": 5, "max": 8, "shadow": "shadow.m", "damage": "pile"},
 	"ground": [
 		{"art": "decor.sunspot", "pos": [170, 126]},
 		{"art": "decor.trail", "pos": [738, 217]},
-		{"art": "decor.worn_patch", "pos": [502, 169]}
+		{"art": "decor.worn_patch", "pos": [502, 169]},
+		{"art": "decor.fern_scraps", "pos": [566, 110], "only_damaged": "den_apprentices"},
+		{"art": "decor.fern_scraps_b", "pos": [636, 112], "only_damaged": "den_apprentices", "flip": true},
+		{"art": "decor.fern_scraps_b", "pos": [604, 126], "only_damaged": "den_apprentices"},
+		{"art": "decor.fern_scraps_b", "pos": [430, 182], "only_damaged": "den_leader"},
+		{"art": "decor.rogue_bones", "pos": [88, 204], "only_damaged": "pile"},
+		{"art": "decor.rogue_bones", "pos": [124, 188], "only_damaged": "pile", "flip": true},
+		{"art": "decor.fern_scraps_b", "pos": [112, 206], "only_damaged": "pile"},
+		{"art": "decor.claw_marks", "pos": [372, 240], "only_damaged": "ground"},
+		{"art": "decor.claw_marks", "pos": [404, 256], "only_damaged": "ground", "flip": true},
+		{"art": "decor.claw_marks", "pos": [426, 236], "only_damaged": "ground"},
+		{"art": "decor.claw_marks", "pos": [476, 240], "only_damaged": "ground", "flip": true},
+		{"art": "decor.claw_marks", "pos": [338, 228], "only_damaged": "ground"},
+		{"art": "decor.claw_marks", "pos": [530, 206], "only_damaged": "ground", "flip": true}
 	],
 	"prop_types": {
 		"bush_round": {"art": "prop.bush_round", "footprint": [19, 5], "shadow": "shadow.m", "sway": "bush", "rustle": true},
@@ -68,6 +86,8 @@
 		"log": {"art": "prop.log", "footprint": [22, 4], "shadow": "shadow.m"},
 		"leaders_rock": {"art": "prop.leaders_rock", "footprint": [44, 12], "shadow": "shadow.xl"},
 		"lichen": {"art": "prop.lichen", "solid": false, "lift": 7},
+		"debris": {"art": "prop.debris", "footprint": [20, 4], "shadow": "shadow.s"},
+		"debris_b": {"art": "prop.debris_b", "footprint": [16, 4], "shadow": "shadow.s"},
 		"den_fern": {"art": "prop.den_fern", "footprint": [72, 10], "solids": [[-36, -10, 19, 10], [17, -10, 19, 10], [-17, -16, 34, 6]], "shadow": "shadow.xl", "sway": "bush"},
 		"tree_a": {"art": "prop.trunk", "canopy": "prop.canopy_a", "canopy_offset": [0, -22], "footprint": [8, 4], "shadow": "shadow.xl", "sway": "canopy"},
 		"tree_b": {"art": "prop.trunk", "canopy": "prop.canopy_b", "canopy_offset": [0, -20], "footprint": [8, 4], "shadow": "shadow.l", "sway": "canopy"}
@@ -93,8 +113,12 @@
 		{"type": "bush_round", "pos": [700, 192]},
 		{"type": "bush_small", "pos": [704, 250], "flip": true},
 		{"type": "leaders_rock", "pos": [448, 170]},
-		{"type": "lichen", "pos": [438, 171]},
-		{"type": "den_fern", "pos": [600, 100]}
+		{"type": "lichen", "pos": [438, 171], "damage": {"id": "den_leader", "art": "prop.lichen_torn"}},
+		{"type": "den_fern", "pos": [600, 100], "damage": {"id": "den_apprentices", "art": "prop.den_fern_torn"}},
+		{"type": "debris", "pos": [318, 216], "only_damaged": "paths"},
+		{"type": "debris_b", "pos": [206, 200], "only_damaged": "paths"},
+		{"type": "debris", "pos": [560, 176], "only_damaged": "paths", "flip": true},
+		{"type": "debris_b", "pos": [628, 246], "only_damaged": "paths"}
 	],
 	"tree_line": {
 		"seed": 77,

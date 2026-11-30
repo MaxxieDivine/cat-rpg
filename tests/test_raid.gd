@@ -277,15 +277,15 @@ func test_bedtime() -> void:
 	check(not story.can_rest(gs), "no bedtime before the meeting")
 	gs.set_flag("rogue_meeting", true)
 	check(story.can_rest(gs), "bedtime after the meeting")
-	check_eq(story.sleep_message_key(gs), str(raid["sleep_message"]), "the placeholder line")
-	check_eq(str(strings[raid["sleep_message"]]), "To be continued: the raid", "line text")
+	check_eq(story.sleep_message_key(gs), str(raid["sleep_message"]), "the sleep line")
+	check_eq(str(strings[raid["sleep_message"]]), "The camp settles. You curl up in your nest and drift off...", "line text")
 	story.rest(gs)
 	check_eq(gs.get_flag("raid_night"), true, "raid_night")
-	check_eq(gs.get_flag("night"), false, "a normal morning until Part B")
+	check_eq(gs.get_flag("night"), true, "the raid night (Part B, test_raid_night.gd)")
 	check(not story.can_rest(gs), "once")
 	check(not story.meal_time(gs), "the meal is over")
-	check_eq(story.goal_key(gs), "", "no goal until Part B")
-	check(not story.blocks_patrols(gs), "patrols again")
+	check(story.raid_waking(gs), "asleep until the raid wakes her")
+	check(story.blocks_patrols(gs), "no patrols tonight")
 
 
 func test_rook_and_wick_after_the_rescue() -> void:
