@@ -24,8 +24,12 @@
 		"rogue_meeting": {"type": "bool"},
 		"meal_eaten": {"type": "bool"},
 		"raid_night": {"type": "bool"},
-		"raid": {"type": "string", "values": ["woken", "outside", "shoved"]},
-		"rogues_in_camp": {"type": "bool"}
+		"raid": {"type": "string", "values": ["woken", "outside", "shoved", "driven", "settled", "morning"]},
+		"rogues_in_camp": {"type": "bool"},
+		"woke_warriors": {"type": "bool"},
+		"woke_leader": {"type": "bool"},
+		"woke_apprentices": {"type": "bool"},
+		"rogues_in_territory": {"type": "bool"}
 	},
 	"text_vars": {"patrol_mates": "your clanmates"},
 	"bonds": ["bram", "sorrel", "wick"],

@@ -166,12 +166,21 @@ var ring: Sprite2D
 var mouth: Sprite2D
 var fern_shadow: Sprite2D
 var alert_bars: Node2D
+## The raid's courage bars over the rogues (game.gd fills `courage`:
+## npc id -> 0..1; empty = none shown).
+var courage_bars: Node2D
+var courage: Dictionary = {}
 var _hunt: Dictionary = {}
 var _mouse_rustle_t: Dictionary = {}
 var _palette_ui: Dictionary = {}
 
 
+## tuning.json, kept for NPCs added later (add_npc()).
+var _tuning: Dictionary = {}
+
+
 func setup(w, tuning: Dictionary, day_cycle = null) -> void:
+	_tuning = tuning
 	world = w
 	day = day_cycle
 	_rng.seed = 1234
@@ -371,6 +380,10 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 	alert_bars.name = "AlertBars"
 	alert_bars.draw.connect(_draw_alert_bars)
 	overlay.add_child(alert_bars)
+	courage_bars = Node2D.new()
+	courage_bars.name = "CourageBars"
+	courage_bars.draw.connect(_draw_courage_bars)
+	overlay.add_child(courage_bars)
 	meow = Sprite2D.new()
 	meow.name = "Meow"
 	meow.texture = AssetCatalog.texture(MEOW_KEY)
@@ -769,7 +782,7 @@ func _sync_player(dt: float) -> void:
 		player.hold("run", 2)
 		_still = 0.0
 		return
-	if world.is_busy() and world.action in ["catch", "stumble", "drop"]:
+	if world.is_busy() and world.action in ["catch", "stumble", "drop", "hiss"]:
 		_still = 0.0
 		_action_seen = world.action
 		match world.action:
@@ -781,6 +794,10 @@ func _sync_player(dt: float) -> void:
 				player.position.y -= roundf(sin(k * PI * 2.0) * 2.0) if k > 0.5 else 0.0
 			"stumble":
 				player.hold(COLLAPSE_ANIM, 1)
+			"hiss":
+				# Mouth open, ears back: the meow frames.
+				player.play("meow")
+				player.step(dt)
 			_:
 				player.play("idle")
 				player.step(dt)
@@ -844,6 +861,7 @@ func _sync_hunt(dt: float) -> void:
 	if ring.visible:
 		ring.position = (target["pos"] as Vector2).round() + Vector2(0, -1)
 	alert_bars.queue_redraw()
+	courage_bars.queue_redraw()
 	if world.hunt == null:
 		return
 	var seen := {}
@@ -909,6 +927,28 @@ func _shake_grass_near(p: Vector2, radius: float) -> void:
 			r["dir"] = 1.0 if _rng.randf() < 0.5 else -1.0
 
 
+## A bar over each rogue in the raid: his courage (full = sure of himself,
+## empty = he bolts). Big enough to read on a phone: 20 x 4 world px.
+func _draw_courage_bars() -> void:
+	if world == null or courage.is_empty():
+		return
+	var back := Color(str(_palette_ui.get("bar_back", "#3a3444")))
+	var fill := Color(str(_palette_ui.get("courage", "#d8603c")))
+	var low := Color(str(_palette_ui.get("select", "#ffd873")))
+	var ink := Color(str(palette.get("ink", "#1c1824")))
+	for id: String in courage:
+		var n: Node2D = npc_nodes.get(id)
+		if n == null:
+			continue
+		var c := clampf(float(courage[id]), 0.0, 1.0)
+		var at: Vector2 = (n.head() + Vector2(-10, -9)).round()
+		courage_bars.draw_rect(Rect2(at, Vector2(20, 4)), ink)
+		courage_bars.draw_rect(Rect2(at + Vector2(1, 1), Vector2(18, 2)), back)
+		var w := roundf(18.0 * c)
+		if w > 0.0:
+			courage_bars.draw_rect(Rect2(at + Vector2(1, 1), Vector2(w, 2)), low.lerp(fill, c))
+
+
 ## A small bar over each mouse near Fern: how close it is to bolting.
 func _draw_alert_bars() -> void:
 	if world == null or world.hunt == null:
@@ -955,6 +995,26 @@ func _sync_story_marks() -> void:
 
 
 ## An NPC left the area (world.leave_npc()): its sprite and marks go.
+## Draws an NPC added while the area runs (World.add_npc()).
+func add_npc(npc: Dictionary) -> void:
+	if npc_nodes.has(npc["id"]):
+		return
+	var speakers := JsonData.load_dict(SPEAKERS_PATH)
+	var n: Node2D = NpcScene.instantiate()
+	n.setup(npc, speakers.get(npc["id"], {}), _tuning)
+	npc_nodes[npc["id"]] = n
+	_sorted.add_child(n)
+	for pair in [["Rank_", rank_marks], ["Patrol_", patrol_marks]]:
+		var mark := Sprite2D.new()
+		mark.name = pair[0] + str(npc["id"])
+		mark.centered = false
+		mark.visible = false
+		overlay.add_child(mark)
+		pair[1][npc["id"]] = mark
+	refresh_ranks()
+	n.sync(npc, 0.0, false, false)
+
+
 func remove_npc(id: String) -> void:
 	for d: Dictionary in [npc_nodes, rank_marks, patrol_marks]:
 		var n: Node = d.get(id)
@@ -1030,7 +1090,8 @@ func speak(who: String) -> void:
 
 func _sync_meow(dt: float) -> void:
 	_meow_t = maxf(0.0, _meow_t - dt)
-	meow.visible = _meow_t > 0.0 and _meow_who != ""
+	# (The speaker may have just left the area: no puff then.)
+	meow.visible = _meow_t > 0.0 and _meow_who != "" and (_meow_who == PLAYER_ID or npc_nodes.has(_meow_who))
 	if not meow.visible:
 		return
 	var head := player.position + Vector2(0, player.top_y()) if _meow_who == PLAYER_ID else npc_head(_meow_who)

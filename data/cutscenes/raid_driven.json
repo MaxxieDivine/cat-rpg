@@ -1,0 +1,28 @@
+{
+	"id": "raid_driven",
+	"_note": "The rogue raid, Part C: the last rogue (Slate) stops at the camp entrance for his parting line and leaves (rogues out of camp, still in the territory); the tribe gathers for the quick talk; Rook and Bram go to guard the entrance, the others back to their dens (raid = settled).",
+	"steps": [
+		{"camera": [648, 196], "s": 0.8},
+		{"move": "slate", "to": [688, 218], "speed": 110},
+		{"face": "slate", "dir": -1},
+		{"say": "slate", "expression": "annoyed", "text": "Run us out of your little camp, then. The forest is big, and you are few."},
+		{"sound": "yowl"},
+		{"leave": "slate", "to": [[744, 218]], "speed": 120},
+		{"wait": 0.6},
+		{"set": {"rogues_in_camp": false, "rogues_in_territory": true, "raid": "driven"}},
+		{"camera": [452, 164], "s": 1.2},
+		{"gather": ["larch", "rook", "bram", "sorrel", "wick"], "zone": "GatherArea", "toward": "MeetingSpot", "fern": true, "speed": 60},
+		{"say": "larch", "text": "Is anyone hurt?"},
+		{"say": "sorrel", "expression": "annoyed", "text": "Only my pride."},
+		{"say": "rook", "expression": "sad", "text": "The pile's gone. The dens are torn open. The paths are a mess."},
+		{"say": "larch", "text": "We can't rebuild in the dark. Rest now. We start at first light."},
+		{"say": "larch", "text": "{name_rook}, {name_bram}, guard the entrance."},
+		{"move": "rook", "to": [684, 200], "speed": 50, "wait": false},
+		{"move": "bram", "to": [684, 238], "speed": 50, "wait": false},
+		{"leave": "larch", "to": [[438, 184]], "speed": 40},
+		{"leave": "sorrel", "to": [[248, 112]], "speed": 40},
+		{"leave": "wick", "to": [[600, 114]], "speed": 40},
+		{"camera": "player", "s": 1.0},
+		{"set": {"raid": "settled"}}
+	]
+}

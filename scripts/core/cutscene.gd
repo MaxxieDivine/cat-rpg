@@ -24,6 +24,8 @@ extends RefCounted
 ##       the side nearest the marker, centre out: gather_slots(); Fern takes
 ##       the first), then all turn to the marker. Waits until all are there.
 ##       Reused by every tribe meeting (the raid's Parts A and D, 3.2).
+##   {"leave": npc id, "to": [[x, y], ...], "speed": px/s}  the cat walks
+##       that route and out of the area (World.leave_npc(); doesn't wait).
 ##   {"sound": name}  plays an sfx (data/audio.json; event "sound").
 ##   {"shake": seconds}  shakes the screen (event "shake").
 ##   {"wait": seconds}  a pause.
@@ -43,7 +45,7 @@ extends RefCounted
 ## (close the box: the next step isn't a line), {"type": "end"}.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
-const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather", "sound", "shake"]
+const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather", "sound", "shake", "leave"]
 ## Slot spacing in a gather zone (world px: across, row to row).
 const GATHER_GAP := Vector2(26, 18)
 
@@ -182,6 +184,11 @@ func _next() -> Array[Dictionary]:
 			state.apply_set(s["set"])
 		elif s.has("sound"):
 			ev.append({"type": "sound", "name": str(s["sound"])})
+		elif s.has("leave"):
+			var route: Array = []
+			for pt in s.get("to", []):
+				route.append(Vector2(float(pt[0]), float(pt[1])))
+			world.leave_npc(str(s["leave"]), route, float(s.get("speed", 40)))
 		elif s.has("shake"):
 			ev.append({"type": "shake", "s": float(s["shake"])})
 		elif s.has("face"):

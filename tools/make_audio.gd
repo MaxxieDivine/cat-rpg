@@ -46,6 +46,7 @@ func _initialize() -> void:
 	ok = _save("sfx/pounce", _pounce()) and ok
 	ok = _save("sfx/crash", _crash()) and ok
 	ok = _save("sfx/yowl", _yowl()) and ok
+	ok = _save("sfx/hiss", _hiss()) and ok
 	ok = _save("sfx/catch", _notes([880.0, 1320.0, 1760.0], 0.05, 0.35)) and ok
 	ok = _save("ui/open", _notes([660.0, 990.0], 0.05, 0.35)) and ok
 	ok = _save("ui/move", _tick(1500.0, 0.03, 0.25)) and ok
@@ -298,6 +299,19 @@ func _crash() -> PackedFloat32Array:
 	_tone(b, 0.0, 0.5, 55.0, 0.6, 0.004, 7.0, [1.0, 0.5], false)
 	_lowpass(b, 3500.0)
 	return _normalize(b, 0.7)
+
+
+## Fern's hiss: a sharp burst of airy high noise that swells and cuts off.
+func _hiss() -> PackedFloat32Array:
+	_rng.seed = 1400
+	var b := _noise(0.45)
+	var lo := b.duplicate()
+	_lowpass(lo, 2500.0)
+	for i in b.size():
+		var u := float(i) / b.size()
+		b[i] = (b[i] - lo[i]) * minf(1.0, u * 14.0) * pow(1.0 - u, 0.6)
+	_lowpass(b, 7000.0)
+	return _normalize(b, 0.5)
 
 
 ## A rogue's yowl: a wavering, falling cry.

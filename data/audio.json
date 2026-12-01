@@ -20,6 +20,7 @@
 		"pounce": {"files": ["res://audio/sfx/pounce.wav"], "volume_db": -14, "pitch_jitter": 0.1},
 		"crash": {"files": ["res://audio/sfx/crash.wav"], "volume_db": -6, "pitch_jitter": 0.0},
 		"yowl": {"files": ["res://audio/sfx/yowl.wav"], "volume_db": -12, "pitch_jitter": 0.12},
+		"hiss": {"files": ["res://audio/sfx/hiss.wav"], "volume_db": -12, "pitch_jitter": 0.08},
 		"catch": {"files": ["res://audio/sfx/catch.wav"], "volume_db": -16},
 		"drop": {"files": ["res://audio/sfx/rustle.wav"], "volume_db": -18, "pitch_jitter": 0.2},
 		"bird": {"files": ["res://audio/sfx/bird_1.wav", "res://audio/sfx/bird_2.wav", "res://audio/sfx/bird_3.wav"], "volume_db": -24, "pitch_jitter": 0.08, "bus": "Ambience"}

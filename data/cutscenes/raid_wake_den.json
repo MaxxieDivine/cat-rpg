@@ -1,0 +1,8 @@
+{
+	"id": "raid_wake_den",
+	"_note": "The rogue raid, Part C: Fern yowls into a den to wake it ($line = that den's line, data/story.json raid.dens). game.gd brings its cats out when it ends.",
+	"steps": [
+		{"sound": "yowl"},
+		{"say": "fern", "expression": "annoyed", "text": "$line"}
+	]
+}

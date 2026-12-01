@@ -7,7 +7,8 @@ extends RefCounted
 ## A preset: {"id", "label", "base" (another preset id: its flags first),
 ## "flags" {flag: value}, "needs" {"hunger", "thirst"}, "time" (0..1),
 ## "story" (Story save data: border_patrols), "area", "spawn" or "pos" +
-## "facing", "wake" (strings.json key: arrive through a fade with it)}.
+## "facing", "wake" (strings.json key: arrive through a fade with it),
+## "damage" [camp damage ids] (base ones too)}.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const PATH := "res://data/scene_select.json"
@@ -48,16 +49,25 @@ func resolved(id: String) -> Dictionary:
 	if chain.is_empty():
 		return {}
 	var flags := {}
+	var damage: Array = []
 	for p in chain:
 		flags.merge(p.get("flags", {}), true)
+		for d in p.get("damage", []):
+			if not damage.has(d):
+				damage.append(d)
 	var out: Dictionary = chain[-1].duplicate(true)
 	out["flags"] = flags
+	out["damage"] = damage
 	return out
 
 
 ## Writes a preset's flags into `state` (GameState's core, already reset).
 static func apply_flags(p: Dictionary, state) -> void:
 	state.apply_set(p.get("flags", {}))
+	# Wrecked things (the raid): "damage" ids (scripts/core/camp_damage.gd).
+	if "damage" in state:
+		for id in p.get("damage", []):
+			state.damage.damage(str(id))
 
 
 ## Problems with the presets (tests): duplicate or empty ids, unknown base,

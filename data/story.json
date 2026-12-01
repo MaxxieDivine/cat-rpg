@@ -57,7 +57,20 @@
 		"alone": "story.raid_alone",
 		"asleep": ["bram", "sorrel", "wick", "larch", "rook"],
 		"rogues": ["slate", "rogue_a", "rogue_b"],
-		"damage": ["den_apprentices", "den_leader", "pile", "paths", "ground"],
+		"damage": ["den_apprentices", "den_warriors", "den_leader", "pile", "paths", "ground"],
+		"_raid_c_note": "Part C. After the shove (raid = shoved) each den's wake spot (dens[].spot, when its flag is unset) plays den_cutscene ($line = that den's line): a yowl, the line; its cats come out of the den mouth and join in. Courage (scripts/core/raid_drive.gd, courage: every number) drops while tribe cats stand near a rogue; Fern hisses at one with interact once anyone is up. At 0 a rogue bolts out through entrance (marker names); the last (courage.last, Slate) only goes once the others have and the whole tribe is up, and driven_cutscene plays (his line at the entrance, rogues_in_territory, the quick talk; guards to their markers; raid = settled). Then sleeping (rest_message) wakes Fern in the morning (raid = morning, night off); the damage stays.",
+		"dens": [
+			{"id": "warriors", "flag": "woke_warriors", "spot": "wake_warriors", "line": "story.wake_warriors", "cats": ["rook", "bram", "sorrel"], "mouth": [248, 112]},
+			{"id": "leader", "flag": "woke_leader", "spot": "wake_leader", "line": "story.wake_leader", "cats": ["larch"], "mouth": [438, 184]},
+			{"id": "apprentices", "flag": "woke_apprentices", "spot": "wake_apprentices", "line": "story.wake_apprentices", "cats": ["wick"], "mouth": [600, 114]}
+		],
+		"den_cutscene": "res://data/cutscenes/raid_wake_den.json",
+		"driven_cutscene": "res://data/cutscenes/raid_driven.json",
+		"courage": {"near_px": 48, "per_cat": 0.012, "crowd": 1.2, "hiss_drop": 0.28, "hiss_cooldown": 1.2, "stand_px": 24, "chase_speed": 60, "retarget_s": 0.8, "run_speed": 120, "last": "slate", "last_floor": 0.25},
+		"entrance": ["CampEntrance", "CampOut"],
+		"guards": {"rook": "GuardA", "bram": "GuardB"},
+		"goal_driven": "story.goal_driven",
+		"rest_message": "story.raid_rest",
 		"meal": {"groups": [["wick", "bram"], ["sorrel"], ["rook"]], "reserve": 2, "eat_s": 3.0, "speed": 40, "side_px": [-20, 22]}
 	}
 }

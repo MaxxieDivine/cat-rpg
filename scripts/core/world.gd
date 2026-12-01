@@ -321,45 +321,7 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 		tree_gaps.append(Vector3(float(g[0]), float(g[1]), float(g[2])))
 
 	for n: Dictionary in w.get("npcs", []):
-		var npc := {
-			"id": str(n.get("id", "")),
-			"art": str(n.get("art", "")),
-			"frames": int(n.get("frames", 1)),
-			"pos": _vec(n.get("pos", [0, 0])),
-			"footprint": _vec(n.get("footprint", [16, 6])),
-			"talk_radius": float(n.get("talk_radius", 22)),
-			"dialogue": str(n.get("dialogue", "")),
-			"behavior": str(n.get("behavior", "stand")),
-			"facing": int(n.get("facing", 1)),
-			"gift": str(n.get("gift", "")),
-			"perch": float(n.get("perch", 0)),
-			"rest": str(n.get("rest", "")),
-			"nest": int(n.get("nest", -1)),
-			# A cat Fern can walk up to that isn't for talking: interact
-			# gives this event (the raid's rogues: "shove").
-			"event": str(n.get("event", "")),
-			# Cosmetic, for the view: something in its mouth (an art key),
-			# and its work fx ("fern" bits, "dirt" clods).
-			"carry": str(n.get("carry", "")),
-			"work": str(n.get("work", "")),
-			# Cosmetic: its own fidgets instead of its cat's (cats.json).
-			"fidgets": n.get("fidgets", []),
-			"fidget_after_s": float(n.get("fidget_after_s", -1.0)),
-			"moving": false,
-			"distance": 0.0,
-		}
-		var path: Array[Vector2] = []
-		for pt in n.get("path", []):
-			path.append(_vec(pt))
-		if not path.is_empty():
-			npc["path"] = path
-			npc["pos"] = path[0]
-			npc["leg"] = 1 % path.size()
-			npc["speed"] = float(n.get("speed", 16))
-			npc["pause"] = float(n.get("pause", 0.8))
-			npc["wait"] = npc["pause"]
-		npc["rect"] = footprint_rect(npc["pos"], npc["footprint"])
-		npcs.append(npc)
+		npcs.append(_make_npc(n))
 	npc_spacing = _vec(w.get("npc_spacing", [24, 16]))
 	_space_npcs()
 
@@ -397,7 +359,7 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 			"message": str(sp_d.get("message", "")),
 			"label": str(sp_d.get("label", "")), "enter": str(sp_d.get("enter", "")),
 			"event": str(sp_d.get("event", "")), "at": _vec(sp_d.get("at", [rect.get_center().x, rect.position.y])),
-			"when": sp_d.get("when", {})})
+			"when": sp_d.get("when", {}), "only_when": sp_d.get("only_when", {})})
 	for b: Dictionary in w.get("barriers", []):
 		var br: Array = b.get("rect", [0, 0, 0, 0])
 		barriers.append({"rect": Rect2(float(br[0]), float(br[1]), float(br[2]), float(br[3])),
@@ -706,6 +668,11 @@ func _step_walk(dt: float) -> void:
 
 ## Whether an exit or spot with a "when" is there now (see `conditions`).
 func is_open(entry: Dictionary) -> bool:
+	# "only_when": only with real conditions that match (tools and plain
+	# tests never meet it: the raid's wake spots).
+	var only: Dictionary = entry.get("only_when", {})
+	if not only.is_empty() and (conditions == null or not conditions.matches(only)):
+		return false
 	var cond: Dictionary = entry.get("when", {})
 	return cond.is_empty() or conditions == null or conditions.matches(cond)
 
@@ -730,6 +697,64 @@ func _check_exits(events: Array[Dictionary]) -> void:
 	if exits_armed and not is_talking() and not is_busy():
 		exits_armed = false
 		events.append({"type": "exit", "id": e["id"], "to": e["to"], "spawn": e["spawn"]})
+
+
+## An NPC from a layout "npcs" entry (see _load()).
+func _make_npc(n: Dictionary) -> Dictionary:
+	var npc := {
+		"id": str(n.get("id", "")),
+		"art": str(n.get("art", "")),
+		"frames": int(n.get("frames", 1)),
+		"pos": _vec(n.get("pos", [0, 0])),
+		"footprint": _vec(n.get("footprint", [16, 6])),
+		"talk_radius": float(n.get("talk_radius", 22)),
+		"dialogue": str(n.get("dialogue", "")),
+		"behavior": str(n.get("behavior", "stand")),
+		"facing": int(n.get("facing", 1)),
+		"gift": str(n.get("gift", "")),
+		"perch": float(n.get("perch", 0)),
+		"rest": str(n.get("rest", "")),
+		"nest": int(n.get("nest", -1)),
+		# A cat Fern can walk up to that isn't for talking: interact
+		# gives this event (the raid's rogues: "shove").
+		"event": str(n.get("event", "")),
+		# Cosmetic, for the view: something in its mouth (an art key),
+		# and its work fx ("fern" bits, "dirt" clods).
+		"carry": str(n.get("carry", "")),
+		"work": str(n.get("work", "")),
+		# Cosmetic: its own fidgets instead of its cat's (cats.json).
+		"fidgets": n.get("fidgets", []),
+		"fidget_after_s": float(n.get("fidget_after_s", -1.0)),
+		"moving": false,
+		"distance": 0.0,
+	}
+	var path: Array[Vector2] = []
+	for pt in n.get("path", []):
+		path.append(_vec(pt))
+	if not path.is_empty():
+		npc["path"] = path
+		npc["pos"] = path[0]
+		npc["leg"] = 1 % path.size()
+		npc["speed"] = float(n.get("speed", 16))
+		npc["pause"] = float(n.get("pause", 0.8))
+		npc["wait"] = npc["pause"]
+	npc["rect"] = footprint_rect(npc["pos"], npc["footprint"])
+	return npc
+
+
+## Adds an NPC from a layout entry while the area runs (a cat woken by the
+## raid; its "pos", or `at`). Not spaced. Returns it ({} if the id is taken).
+func add_npc(entry: Dictionary, at: Vector2 = Vector2.INF) -> Dictionary:
+	if not npc_by_id(str(entry.get("id", ""))).is_empty():
+		return {}
+	var npc := _make_npc(entry)
+	if at != Vector2.INF:
+		npc.erase("path")
+		npc["pos"] = at
+		npc["rect"] = footprint_rect(at, npc["footprint"])
+	npcs.append(npc)
+	_rebuild_solids()
+	return npc
 
 
 func _add_prop(pr: Dictionary, types: Dictionary) -> void:
