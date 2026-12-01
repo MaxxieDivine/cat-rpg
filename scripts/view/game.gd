@@ -185,6 +185,8 @@ var meal = null
 var _shake_t := 0.0
 ## The rogue Fern leapt at (frozen while the shove plays), or "".
 var _shove_target := ""
+## The den whose wake-up line is playing (its cats come out after), or "".
+var _waking_den := ""
 var _message_t := 0.0
 ## Distance walked when the last footstep played (world px).
 var _step_at := 0.0
@@ -539,6 +541,7 @@ func load_area(id: String, spawn_name: String) -> bool:
 			w.remove_npc(npc["id"])
 	_patrol_into(w)
 	_story_into(w)
+	_raid_into(w)
 	meal = null
 	if Story.meal_time() and id == Story.meeting_area():
 		_start_meal(w)
@@ -727,6 +730,7 @@ func _process(dt: float) -> void:
 		_cutscene_events(cutscene.step(dt, world.camera_rect(Vector2(view_size)).get_center()))
 	if meal != null:
 		_handle_meal(meal.step(world, dt))
+	_step_drive(dt)
 	if travel.busy():
 		_handle_travel(travel.step(dt))
 	else:
@@ -768,6 +772,8 @@ func shake(seconds: float) -> void:
 func shove(ev: Dictionary) -> bool:
 	if in_cutscene() or travel.busy():
 		return false
+	if Story.driving():
+		return hiss(str(ev.get("id", "")))
 	if GameState.get_flag("raid") != "outside":
 		say(GameState.format_text(GameStrings.text(str(Story.raid().get("alone", "story.raid_alone")))))
 		return false
@@ -780,6 +786,133 @@ func shove(ev: Dictionary) -> bool:
 		npc["wait"] = 1.0e9  # holds still while she leaps at him
 		npc["moving"] = false
 	return play_cutscene_data(Cutscene.bind(data, {"$target": _shove_target}))
+
+
+## Fern hisses at rogue `id` (Part C, once anyone is up): his courage drops
+## (raid_drive.gd hiss(); nothing while it cools down).
+func hiss(id: String) -> bool:
+	var npc: Dictionary = world.npc_by_id(id)
+	if npc.is_empty():
+		return false
+	var evs: Array[Dictionary] = Story.drive.hiss(world, id, Story.all_woken())
+	if evs.is_empty():
+		return false
+	world.facing = 1 if npc["pos"].x >= world.player_pos.x else -1
+	world.player_vel = Vector2.ZERO
+	world._begin_action("hiss", 0.35, npc["pos"])
+	if sound != null:
+		sound.play("hiss")
+	_handle_drive(evs)
+	return true
+
+
+## Fern yowls into a den (a raid wake spot): its line, then its cats come
+## out and join in (Part C).
+func wake_den(ev: Dictionary) -> bool:
+	if in_cutscene() or travel.busy():
+		return false
+	var d: Dictionary = Story.den(str(ev.get("spot", "")))
+	if d.is_empty() or GameState.get_flag(str(d["flag"])):
+		return false
+	var data: Dictionary = Cutscene.load_file(str(Story.raid().get("den_cutscene", "")))
+	if data.is_empty():
+		return false
+	_waking_den = str(d["id"])
+	return play_cutscene_data(Cutscene.bind(data, {"$line": GameState.format_text(GameStrings.text(str(d["line"])))}))
+
+
+## Den `den_id` is up: its cats come out of its mouth (they join in).
+func _bring_out(den_id: String) -> void:
+	if not Story.wake_den(den_id):
+		return
+	var d: Dictionary = Story.den(den_id)
+	var mouth := _vec(d.get("mouth", [0, 0]))
+	var i := 0
+	for id in d.get("cats", []):
+		_add_tribe_cat(world, str(id), mouth + Vector2(-8.0 + 8.0 * i, 2.0 * (i % 2)))
+		i += 1
+	_place_overlays()
+
+
+## Puts tribe cat `id` (from the area's layout) at `at`, awake and waiting
+## (the raid: off the rock, out of its den).
+func _add_tribe_cat(w, id: String, at: Vector2) -> void:
+	var npc: Dictionary = w.npc_by_id(id)
+	if npc.is_empty():
+		for e: Dictionary in areas.area_data(w.id).get("npcs", []):
+			if e.get("id", "") == id:
+				npc = w.add_npc(e, at)
+				break
+		if npc.is_empty():
+			return
+		if world_view != null and w == world:
+			world_view.add_npc(npc)
+	npc["perch"] = 0.0
+	npc["behavior"] = "stand" if npc["behavior"] == "lie" else npc["behavior"]
+	w.place_npc(id, at, 1)
+
+
+## The raid in a freshly loaded camp: awake cats at their den mouths
+## (driving), or the guards at the entrance (after the quick talk).
+func _raid_into(w) -> void:
+	if not Story.raid_on() or w.id != Story.meeting_area():
+		return
+	match GameState.get_flag("raid"):
+		"shoved":
+			for d: Dictionary in Story.dens():
+				if not GameState.get_flag(str(d["flag"])):
+					continue
+				var mouth := _vec(d.get("mouth", [0, 0]))
+				var i := 0
+				for id in d.get("cats", []):
+					_add_tribe_cat(w, str(id), mouth + Vector2(-8.0 + 8.0 * i, 2.0 * (i % 2)))
+					i += 1
+		"settled":
+			var g: Dictionary = Story.guards()
+			for id: String in g:
+				_add_tribe_cat(w, id, w.markers.get(str(g[id]), w.player_pos))
+				w.npc_by_id(id)["facing"] = -1
+
+
+## Courage: tribe cats close in, rogues bolt (Part C).
+func _step_drive(dt: float) -> void:
+	if not Story.driving() or world.id != Story.meeting_area() or in_cutscene() or travel.busy():
+		world_view.courage = _courage_shown()
+		return
+	var helpers: Array = Story.awake_cats().filter(func(id): return not world.npc_by_id(id).is_empty())
+	_handle_drive(Story.drive.step(world, dt, helpers, Story.all_woken()))
+	world_view.courage = _courage_shown()
+
+
+## Rogue id -> courage for the bars (while the rogues are in camp after the
+## shove), else {}.
+func _courage_shown() -> Dictionary:
+	var out := {}
+	if GameState.get_flag("raid") != "shoved" or not GameState.get_flag("rogues_in_camp") or world.id != Story.meeting_area():
+		return out
+	for id in Story.drive.at_work(world):
+		out[id] = Story.drive.courage_of(id)
+	return out
+
+
+## A rogue's courage broke: he runs out through the entrance; the last one
+## (Slate) stops there for his parting line and the quick talk follows.
+func _handle_drive(events: Array[Dictionary]) -> void:
+	for ev in events:
+		if ev["type"] != "bolt":
+			continue
+		var id := str(ev["id"])
+		Story.drive.driven_out(id)
+		GameState.changed.emit()
+		if sound != null:
+			sound.play("yowl")
+		if ev.get("last", false):
+			play_cutscene(str(Story.raid().get("driven_cutscene", "")))
+			continue
+		var route: Array = []
+		for m in Story.raid().get("entrance", []):
+			route.append(world.markers.get(str(m), world.player_pos))
+		world.leave_npc(id, route, Story.drive.run_speed)
 
 
 ## Plays cutscene `path` where Fern stands (no hiding). False if no file.
@@ -1205,6 +1338,8 @@ func _handle(events: Array[Dictionary]) -> void:
 				sneak(ev)
 			"shove":
 				shove(ev)
+			"wake":
+				wake_den(ev)
 
 
 ## Quieter with distance from Fern; -80 dB (silent) past hunt.hear_px.
@@ -1311,6 +1446,10 @@ func _cutscene_events(events: Array[Dictionary]) -> void:
 					if rogue.has("path"):
 						rogue["wait"] = float(rogue["pause"])
 					_shove_target = ""
+				if _waking_den != "":
+					var den_id := _waking_den
+					_waking_den = ""
+					_bring_out(den_id)
 				GameState.changed.emit()
 				if meal == null and Story.meal_time() and world.id == Story.meeting_area():
 					# The meeting is over: the tribe goes to eat.

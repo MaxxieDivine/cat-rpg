@@ -63,7 +63,18 @@ extends RefCounted
 ##   absent()        the tribe (raid.asleep) is asleep in its dens
 ##   the shove cutscene (any rogue) sets raid = shoved: "Wake the tribe!"
 
+##
+## Part C, waking the tribe and driving them out (data/story.json "raid"):
+##   dens()          the three dens to wake (flag, spot, line, cats, mouth)
+##   wake_den()      a den is woken (its flag): its cats join in
+##   drive           courage per rogue (scripts/core/raid_drive.gd; saved)
+##   driving()       anyone is up: Fern hisses instead of being told she's alone
+##   the last rogue (Slate) leaves once the others have and every den is up:
+##   driven_cutscene (raid = driven -> settled: Rook and Bram guard the
+##   entrance); sleeping then wakes Fern in the morning (raid = morning)
+
 const JsonData := preload("res://scripts/core/json_data.gd")
+const RaidDrive := preload("res://scripts/core/raid_drive.gd")
 const CONFIG_PATH := "res://data/story.json"
 
 var config: Dictionary = {}
@@ -78,6 +89,8 @@ var rng := RandomNumberGenerator.new()
 ## (cats and Fern) and the cats that have eaten.
 var meal_taken := 0
 var meal_done: Array[String] = []
+## Driving the rogues out of camp (Part C).
+var drive = RaidDrive.new()
 
 
 func _init(cfg: Dictionary = {}) -> void:
@@ -89,6 +102,8 @@ func reset() -> void:
 	border_patrols = 0
 	meal_taken = 0
 	meal_done.clear()
+	drive.configure(raid().get("courage", {}))
+	drive.reset(rogues())
 	lucky_chance = clampf(float(rescue().get("lucky_chance", 0.5)), 0.0, 1.0)
 	rng.seed = int(rescue().get("seed", 1))
 
@@ -185,6 +200,67 @@ func rogues() -> Array:
 	return raid().get("rogues", [])
 
 
+## The dens to wake: [{"id", "flag", "spot", "line", "cats", "mouth"}].
+func dens() -> Array:
+	return raid().get("dens", [])
+
+
+func den(den_id: String) -> Dictionary:
+	for d: Dictionary in dens():
+		if d["id"] == den_id or d.get("spot", "") == den_id:
+			return d
+	return {}
+
+
+## The den cat `id` sleeps in, or {}.
+func den_of(id: String) -> Dictionary:
+	for d: Dictionary in dens():
+		if (d.get("cats", []) as Array).has(id):
+			return d
+	return {}
+
+
+func woken_count(state) -> int:
+	var n := 0
+	for d: Dictionary in dens():
+		if bool(state.get_flag(str(d["flag"]))):
+			n += 1
+	return n
+
+
+func all_woken(state) -> bool:
+	return woken_count(state) >= dens().size()
+
+
+## Wakes den `den_id` (an id or its spot). False if unknown or already up.
+func wake_den(state, den_id: String) -> bool:
+	var d := den(den_id)
+	if d.is_empty() or bool(state.get_flag(str(d["flag"]))):
+		return false
+	state.set_flag(str(d["flag"]), true)
+	return true
+
+
+## Tribe cats out of their dens now (npc ids).
+func awake_cats(state) -> Array[String]:
+	var out: Array[String] = []
+	for d: Dictionary in dens():
+		if bool(state.get_flag(str(d["flag"]))):
+			for id in d.get("cats", []):
+				out.append(str(id))
+	return out
+
+
+## The tribe is driving the rogues out (someone is up, rogues in camp).
+func driving(state) -> bool:
+	return state.get_flag("raid") == "shoved" and bool(state.get_flag("rogues_in_camp")) and woken_count(state) > 0
+
+
+## Cat id -> marker name for the guards after the quick talk.
+func guards() -> Dictionary:
+	return raid().get("guards", {})
+
+
 ## Bedtime after the meal (sleeping sets raid_night).
 func bedtime(state) -> bool:
 	return meal_time(state)
@@ -214,8 +290,14 @@ func border_marked(state, mates: Array) -> bool:
 ## Whether cat `id` is away from area `area` now (the missing cat is only
 ## in the rogue camp).
 func absent(state, id: String, area: String = "") -> bool:
-	if raid_on(state) and area == meeting_area() and (raid().get("asleep", []) as Array).has(id):
-		return true
+	if raid_on(state) and area == meeting_area():
+		if (raid().get("asleep", []) as Array).has(id):
+			if state.get_flag("raid") == "settled":
+				return not guards().has(id)
+			var den := den_of(id)
+			return den.is_empty() or not bool(state.get_flag(str(den["flag"])))
+		if rogues().has(id) and drive.gone.has(id):
+			return true
 	if area != "" and area == camp_area():
 		return false
 	return id == missing_cat() and bool(state.get_flag("wick_missing"))
@@ -259,13 +341,17 @@ func is_night(state) -> bool:
 
 
 ## Sleeping in her nest now ends the day: before the rescue (wakes her at
-## night) or at bedtime after the rogue meeting.
+## night), at bedtime after the rogue meeting, or after the raid.
 func can_rest(state) -> bool:
-	return (rescue_pending(state) and not is_night(state)) or bedtime(state)
+	return (rescue_pending(state) and not is_night(state)) or bedtime(state) or (raid_on(state) and state.get_flag("raid") == "settled")
 
 
 ## She slept: the middle of the night (the rescue), or the raid night.
 func rest(state) -> void:
+	if raid_on(state) and state.get_flag("raid") == "settled":
+		state.set_flag("raid", "morning")
+		state.set_flag("night", false)
+		return
 	if bedtime(state):
 		state.set_flag("raid_night", true)
 		state.set_flag("night", true)
@@ -275,6 +361,8 @@ func rest(state) -> void:
 
 ## The line on black for sleeping now (a strings.json key).
 func sleep_message_key(state) -> String:
+	if raid_on(state) and state.get_flag("raid") == "settled":
+		return str(raid().get("rest_message", "story.raid_rest"))
 	if bedtime(state):
 		return str(raid().get("sleep_message", "story.raid_placeholder"))
 	return str(rescue().get("sleep_message", "story.sleep_message"))
@@ -322,7 +410,11 @@ func goal_key(state) -> String:
 			"outside":
 				return str(raid().get("goal_stop", "story.goal_stop"))
 			"shoved":
+				if all_woken(state):
+					return str(raid().get("goal_driven", "story.goal_driven"))
 				return str(raid().get("goal_wake", "story.goal_wake_tribe"))
+			"settled":
+				return str(raid().get("goal_rest", "story.goal_rest"))
 		return ""
 	if meal_time(state):
 		if bool(state.get_flag("meal_eaten")):
@@ -413,11 +505,21 @@ func following(state) -> bool:
 	return bool(state.get_flag("rogue_met")) and not bool(state.get_flag("rogue_camp_found"))
 
 
+## The numbers the goal line shows ({n} / {total}): dens woken, or rogues
+## driven out once every den is up.
+func goal_counts(state) -> Dictionary:
+	if state.get_flag("raid") == "shoved" and raid_on(state):
+		if all_woken(state):
+			return {"n": drive.gone.size(), "total": rogues().size()}
+		return {"n": woken_count(state), "total": dens().size()}
+	return {}
+
+
 ## What a save file keeps of the story beyond the flags.
 ## TODO(save): the save milestone (1.5) writes this next to
 ## GameState.save_data() and calls load_save_data() on load.
 func save_data() -> Dictionary:
-	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate()}
+	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate(), "drive": drive.save_data()}
 
 
 func load_save_data(d: Dictionary) -> void:
@@ -428,3 +530,5 @@ func load_save_data(d: Dictionary) -> void:
 	meal_done.clear()
 	for id in d.get("meal_done", []):
 		meal_done.append(str(id))
+	drive.reset(rogues())
+	drive.load_save_data(d.get("drive", {}))

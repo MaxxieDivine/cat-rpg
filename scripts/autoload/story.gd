@@ -22,6 +22,30 @@ var story := StoryCore.new()
 		return story.lucky_chance
 
 
+## The raid's courage meter (data/story.json raid.courage; reset() copies it
+## back). Tune them live in the remote Inspector (root > Story).
+@export var courage_per_cat := 0.012:
+	set(v):
+		story.drive.per_cat = maxf(0.0, v)
+	get:
+		return story.drive.per_cat
+@export var courage_crowd := 1.2:
+	set(v):
+		story.drive.crowd = maxf(0.0, v)
+	get:
+		return story.drive.crowd
+@export var hiss_drop := 0.28:
+	set(v):
+		story.drive.hiss_drop = clampf(v, 0.0, 1.0)
+	get:
+		return story.drive.hiss_drop
+@export var hiss_cooldown := 1.2:
+	set(v):
+		story.drive.hiss_cooldown = maxf(0.0, v)
+	get:
+		return story.drive.hiss_cooldown
+
+
 func reset() -> void:
 	story.reset()
 	changed.emit()
@@ -102,6 +126,44 @@ func raid_cutscene(which: String) -> String:
 
 func rogues() -> Array:
 	return story.rogues()
+
+
+## The raid, Part C: see scripts/core/story.gd.
+func dens() -> Array:
+	return story.dens()
+
+
+func den(den_id: String) -> Dictionary:
+	return story.den(den_id)
+
+
+func wake_den(den_id: String) -> bool:
+	var ok: bool = story.wake_den(GameState.state, den_id)
+	if ok:
+		GameState.changed.emit()
+		changed.emit()
+	return ok
+
+
+func awake_cats() -> Array[String]:
+	return story.awake_cats(GameState.state)
+
+
+func all_woken() -> bool:
+	return story.all_woken(GameState.state)
+
+
+func driving() -> bool:
+	return story.driving(GameState.state)
+
+
+func guards() -> Dictionary:
+	return story.guards()
+
+
+var drive:
+	get:
+		return story.drive
 
 
 func bedtime() -> bool:
@@ -190,7 +252,13 @@ func blocks_patrols() -> bool:
 ## The story goal ("Investigate the rogue scent by the river."), or "".
 func goal_text() -> String:
 	var key := story.goal_key(GameState.state)
-	return "" if key == "" else GameState.format_text(GameStrings.text(key))
+	if key == "":
+		return ""
+	var text := GameState.format_text(GameStrings.text(key))
+	var counts: Dictionary = story.goal_counts(GameState.state)
+	for k: String in counts:
+		text = text.replace("{%s}" % k, str(counts[k]))
+	return text
 
 
 func rogue_npc() -> String:

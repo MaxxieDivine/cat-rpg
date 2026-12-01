@@ -8,7 +8,7 @@ extends "res://tests/test_base.gd"
 ##   rogues at work (Slate yowling at the den, one dragging prey, one
 ##   scratching the ground); walking up to one and pressing E plays the
 ##   shove (Fern leaps, is thrown back, Slate's line), goal "Wake the
-##   tribe!", the placeholder line; the damage survives the save hook;
+##   tribe! (0 / 3)"; the damage survives the save hook;
 ## - touch on a phone: "Raid: in the clearing", the paw button at a rogue;
 ##   pressing it again after the shove: "You can't stop them alone...";
 ## - gamepad: South at a rogue;
@@ -109,13 +109,11 @@ func test_raid_by_keyboard() -> void:
 	check(r["closest"] < 14.0, "she reached him (%.0f px)" % r["closest"])
 	check(r["lines"].contains("Back to your nest, little one."), "Slate's line (%s)" % r["lines"])
 	check_eq(GameState.get_flag("raid"), "shoved", "shoved")
-	await _until(func() -> bool: return g.travel.phase == "message", 5000)
-	check_eq(g.fade_message.text, _text("story.raid_b_placeholder"), "the placeholder line")
-	_key(KEY_E)
-	await _wait_travel(g)
+	await _frames(2)
+	check(not g.travel.busy(), "no fade: on to waking the tribe")
 	check_eq(g.world.id, "camp", "still in camp")
 	check(g.world.is_night, "still night")
-	check_eq(g.goal_label.text, _text("story.goal_wake_tribe"), "goal: Wake the tribe!")
+	check_eq(g.goal_label.text, "Wake the tribe! (0 / 3)", "goal: Wake the tribe!")
 	_check_wrecked(g)
 	# Again: she can't stop them alone.
 	rb = g.world.npc_by_id("rogue_b")
@@ -165,10 +163,8 @@ func test_shove_by_touch_on_a_phone() -> void:
 	check(g.in_cutscene(), "she leaps")
 	var r := await _play_scene(app, "touch")
 	check(r["lines"].contains("Back to your nest, little one."), "Slate's line (%s)" % r["lines"])
-	await _until(func() -> bool: return g.travel.phase == "message", 5000)
-	await _tap_at(app, app.metrics.safe_rect.get_center())
-	await _wait_travel(g)
-	check_eq(g.goal_label.text, _text("story.goal_wake_tribe"), "goal")
+	await _frames(2)
+	check_eq(g.goal_label.text, "Wake the tribe! (0 / 3)", "goal")
 	check(g.touch.visible, "touch controls back")
 	slate = g.world.npc_by_id("slate")
 	g.world.player_pos = slate["pos"] + Vector2(-24, 4)

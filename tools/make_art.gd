@@ -82,6 +82,8 @@ const PAINTED := {
 	"den_wall_bramble_bottom": ["den_wall_bramble_bottom", 32, 12, 183],
 	"ivy": ["ivy", 40, 18, 184],
 	"den_fern_torn": ["den_fern_torn", 72, 44, 91],
+	"den_warriors": ["den_fern", 72, 44, 97],
+	"den_warriors_torn": ["den_fern_torn", 72, 44, 97],
 	"lichen_torn": ["lichen_torn", 14, 7, 82],
 	"fern_scraps": ["fern_scraps", 22, 9, 191],
 	"fern_scraps_b": ["fern_scraps", 16, 7, 192],

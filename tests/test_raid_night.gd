@@ -275,8 +275,8 @@ func test_shove_cutscene() -> void:
 		check(r["lines"].has("Back to your nest, little one."), "%s: Slate's line (%s)" % [target, r["lines"]])
 		check_eq(gs.get_flag("raid"), "shoved", "%s: shoved" % target)
 		check_eq(story.goal_key(gs), str(raid["goal_wake"]), "%s: goal" % target)
-		check(r["then"].has("message"), "%s: a placeholder line until Part C" % target)
-	check_eq(str(strings[raid["goal_wake"]]), "Wake the tribe!", "goal text")
+		check(r["then"].is_empty(), "%s: straight on to waking the tribe (Part C)" % target)
+	check_eq(str(strings[raid["goal_wake"]]), "Wake the tribe! ({n} / {total})", "goal text")
 	check_eq(str(strings[raid["alone"]]), "You can't stop them alone. Wake the tribe!", "after that")
 
 

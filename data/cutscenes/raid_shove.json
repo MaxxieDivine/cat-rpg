@@ -1,6 +1,6 @@
 {
 	"id": "raid_shove",
-	"_note": "The rogue raid, Part B: Fern leaps at a rogue ($target, the one she walked up to) and gets shaken off; Slate sends her back to her nest (sets raid = shoved; goal: Wake the tribe!). Until Part C, then = a placeholder line, still at night in camp.",
+	"_note": "The rogue raid, Part B: Fern leaps at a rogue ($target, the one she walked up to) and gets shaken off; Slate sends her back to her nest (sets raid = shoved; goal: Wake the tribe!). Then she wakes the tribe (Part C).",
 	"steps": [
 		{"face": "fern", "dir": "$target"},
 		{"say": "fern", "expression": "annoyed", "text": "Get out of our camp!"},
@@ -14,6 +14,5 @@
 		{"say": "slate", "expression": "annoyed", "text": "Back to your nest, little one."},
 		{"say": "fern", "expression": "sad", "text": "I can't stop them alone..."},
 		{"set": {"raid": "shoved"}}
-	],
-	"then": {"area": "camp", "spawn": "from_apprentices_den", "message": "story.raid_b_placeholder"}
+	]
 }

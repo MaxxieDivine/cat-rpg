@@ -41,7 +41,8 @@
 		}},
 		"larch": {"recolor": {"from": "wick", "map": {"#c2c2c2": "#6e4a36", "#d5d5d5": "#86603f", "#625956": "#2e201a", "#554c48": "#261a16", "#5d5b5b": "#3a2a22", "#836d67": "#4a342a", "#716f6f": "#5a4032", "#267792": "#e0b040"}}, "anims": {
 			"idle": {"file": "Idle", "fps": 6},
-			"meow": {"file": "Meow", "fps": 8, "loops": 1}
+			"meow": {"file": "Meow", "fps": 8, "loops": 1},
+			"walk": {"file": "Walk", "stride_px": 3}
 		}},
 		"slate": {"recolor": {"from": "wick", "map": {"#d5d5d5": "#3c4141", "#c2c2c2": "#2d3131", "#836d67": "#8c2a22", "#716f6f": "#2d3131", "#625956": "#1d2020", "#5d5b5b": "#6a1e1a", "#554c48": "#171919", "#267792": "#c8a030"}}, "anims": {
 			"idle": {"file": "Idle", "fps": 7},
@@ -51,7 +52,8 @@
 		"rook": {"recolor": {"from": "bram", "map": {"#1d2020": "#c4c0cc", "#2d3131": "#e4e0e8", "#3c4141": "#f6f4f8", "#171919": "#7c7884"}}, "fidget_after_s": 5.0, "fidgets": ["lick", "itch"], "anims": {
 			"sit": {"file": "Sitting", "fps": 1},
 			"lick": {"file": "Licking 1", "fps": 6, "loops": 2},
-			"itch": {"file": "Itch", "fps": 8, "loops": 5}
+			"itch": {"file": "Itch", "fps": 8, "loops": 5},
+			"walk": {"file": "Walk", "stride_px": 3, "recolor": {"from": "wick", "map": {"#d5d5d5": "#f6f4f8", "#c2c2c2": "#e4e0e8", "#836d67": "#c4c0cc", "#716f6f": "#c4c0cc", "#625956": "#7c7884", "#5d5b5b": "#7c7884", "#554c48": "#5a5662", "#267792": "#b5aa30"}}}
 		}},
 		"sleeper_a": {"recolor": {"from": "sorrel", "map": {"#e6e6e6": "#a87850", "#d1d1d1": "#946640", "#adadad": "#7c5434", "#c3bab2": "#b08a66", "#8d8d8d": "#5e3e26", "#7d746c": "#6a4a32", "#7e7e7e": "#5a3c24", "#595959": "#3a2616"}}, "anims": {
 			"sleep": {"file": "Sleeping1", "fps": 1}

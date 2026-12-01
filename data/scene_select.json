@@ -9,6 +9,8 @@
 		{"id": "home_with_wick", "label": "Home with Wick", "base": "rest", "flags": {"night": false, "log_watched": true, "rescue": "rescued", "wick_missing": false}, "area": "camp", "spawn": "from_hunting"},
 		{"id": "after_meeting", "label": "After the meeting", "base": "home_with_wick", "flags": {"rogue_meeting": true}, "area": "camp", "pos": [452, 204], "facing": -1},
 		{"id": "raid_wake", "label": "Raid: waking up", "base": "after_meeting", "flags": {"meal_eaten": true, "raid_night": true, "night": true}, "area": "apprentices_den", "spawn": "nest"},
-		{"id": "raid_clearing", "label": "Raid: in the clearing", "base": "raid_wake", "flags": {"raid": "woken"}, "area": "camp", "pos": [470, 232], "facing": -1}
+		{"id": "raid_clearing", "label": "Raid: in the clearing", "base": "raid_wake", "flags": {"raid": "woken"}, "area": "camp", "pos": [470, 232], "facing": -1},
+		{"id": "raid_wake_tribe", "label": "Raid: wake the tribe", "base": "raid_clearing", "flags": {"raid": "shoved", "rogues_in_camp": true}, "damage": ["den_apprentices", "den_warriors", "den_leader", "pile", "paths", "ground"], "area": "camp", "pos": [452, 226], "facing": -1},
+		{"id": "raid_driving", "label": "Raid: driving them out", "base": "raid_wake_tribe", "flags": {"woke_warriors": true, "woke_leader": true, "woke_apprentices": true}, "area": "camp", "pos": [452, 226], "facing": -1}
 	]
 }
