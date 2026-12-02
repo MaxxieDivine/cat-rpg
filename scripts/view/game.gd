@@ -119,6 +119,7 @@ const Travel := preload("res://scripts/core/travel.gd")
 const NameEditor := preload("res://scripts/view/name_editor.gd")
 const Cutscene := preload("res://scripts/core/cutscene.gd")
 const Meal := preload("res://scripts/core/meal.gd")
+const Checklist := preload("res://scripts/view/checklist.gd")
 const ScenePresets := preload("res://scripts/core/scene_presets.gd")
 
 ## The Name Editor opened or closed (app.gd hides the corner buttons under it).
@@ -187,6 +188,10 @@ var _shake_t := 0.0
 var _shove_target := ""
 ## The den whose wake-up line is playing (its cats come out after), or "".
 var _waking_den := ""
+## The rebuild checklist (Part D), top right under the corner buttons.
+var checklist: Control
+## Where Fern stood when a fade "in place" started (a den made whole).
+var _hold_pos := Vector2.INF
 var _message_t := 0.0
 ## Distance walked when the last footstep played (world px).
 var _step_at := 0.0
@@ -273,6 +278,10 @@ func _ready() -> void:
 	goal_label.add_theme_font_size_override("font_size", int(tuning.get("needs_hud", {}).get("goal_font", 16)))
 	goal_label.add_theme_constant_override("outline_size", 5)
 	add_child(goal_label)
+	checklist = Checklist.new()
+	checklist.setup(goal_label, int(tuning.get("needs_hud", {}).get("checklist_font", 15)))
+	checklist.visible = false
+	add_child(checklist)
 
 	touch = TouchControls.new()
 	touch.name = "TouchControls"
@@ -542,6 +551,7 @@ func load_area(id: String, spawn_name: String) -> bool:
 	_patrol_into(w)
 	_story_into(w)
 	_raid_into(w)
+	_rebuild_into(w)
 	meal = null
 	if Story.meal_time() and id == Story.meeting_area():
 		_start_meal(w)
@@ -554,6 +564,8 @@ func load_area(id: String, spawn_name: String) -> bool:
 	viewport.add_child(world_view)
 	viewport.move_child(world_view, 0)
 	world_view.night_tint = Color(str(Story.rescue().get("tint", "#d4dcff")))
+	if Story.rebuilding():
+		world_view.assigned = Story.rebuild_config().get("team", [])
 	world_view.setup(world, tuning, day)
 	world_view.rustled.connect(_on_rustle)
 	var lim: Rect2 = world.camera_bounds()
@@ -731,6 +743,9 @@ func _process(dt: float) -> void:
 	if meal != null:
 		_handle_meal(meal.step(world, dt))
 	_step_drive(dt)
+	if world.action == "peel" and not _interact_held():
+		world.cancel_peel()
+		say(GameStrings.text("rebuild.hold_bark"))
 	if travel.busy():
 		_handle_travel(travel.step(dt))
 	else:
@@ -756,6 +771,9 @@ func _check_story_scene() -> void:
 		return
 	if world.id == Story.meeting_area() and Story.meeting_due():
 		play_cutscene(Story.meeting_cutscene())
+	elif world.id == Story.meeting_area() and Story.rebuild_meeting_due():
+		# The morning after the raid: the rebuilding meeting.
+		play_cutscene(str(Story.rebuild_config().get("meeting_cutscene", "")))
 	elif world.id == str(Story.rescue().get("rest_area", "apprentices_den")) and Story.raid_waking():
 		# The raid night: a crash wakes Fern in her nest.
 		play_cutscene(Story.raid_cutscene("wake"))
@@ -872,6 +890,53 @@ func _raid_into(w) -> void:
 			for id: String in g:
 				_add_tribe_cat(w, id, w.markers.get(str(g[id]), w.player_pos))
 				w.npc_by_id(id)["facing"] = -1
+
+
+## The rebuild in a freshly loaded area: the pickups not yet taken (Part D).
+func _rebuild_into(w) -> void:
+	w.pickups_wanted = {}
+	if not Story.rebuilding():
+		return
+	for pk: Dictionary in w.pickups:
+		if not Story.rebuild.is_taken(w.id, pk["id"]):
+			w.pickups_wanted[pk["id"]] = true
+
+
+## Fern at a den's repair spot: drops what she carries if the den needs it;
+## the last thing makes it whole (a short fade, the den intact).
+func repair(ev: Dictionary) -> bool:
+	var spot := str(ev.get("spot", ""))
+	var item: String = world.carrying()
+	if item == "":
+		say(GameStrings.text("rebuild.bring"))
+		return false
+	var r: String = Story.deliver_material(spot, item)
+	match r:
+		"not_needed", "none":
+			say(GameStrings.text("rebuild.not_needed"))
+			return false
+	Player.state.carried_item = ""
+	if sound != null:
+		sound.play("drop")
+	if r == "placed":
+		say(GameStrings.text("rebuild.placed"))
+		return true
+	# Whole again: fade, and the camp comes back with that den mended.
+	if sound != null:
+		sound.play("confirm")
+	_hold_pos = world.player_pos
+	if travel.scene(world.id, "_here", GameState.format_text(GameStrings.text(str(Story.rebuild_config().get("den_whole", "rebuild.den_whole")))), false, false):
+		_after_travel_start()
+	return true
+
+
+## Is the interact button held (keys, pad, or the paw button)? Peeling
+## bark needs it held.
+func _interact_held() -> bool:
+	for a in ["interact", "pounce"]:
+		if InputMap.has_action(a) and Input.is_action_pressed(a):
+			return true
+	return touch.paw_held()
 
 
 ## Courage: tribe cats close in, rogues bolt (Part C).
@@ -1056,7 +1121,20 @@ func _handle_travel(events: Array[Dictionary]) -> void:
 					Needs.refresh()
 					Player.drop_carried()
 					Player.state.collapses += 1
-				if ev["collapsed"] and ev["area"] == world.id:
+				if ev["spawn"] == "_here":
+					# A fade in place (a den made whole): same spot after.
+					var at := _hold_pos
+					var face: int = world.facing
+					load_area(ev["area"], "start")
+					if at != Vector2.INF:
+						world.player_pos = at
+						world.facing = face
+						world.reset_trail()
+						world._update_focus()
+						_cam_center = Vector2.INF
+						_update_camera(0.0)
+					_hold_pos = Vector2.INF
+				elif ev["collapsed"] and ev["area"] == world.id:
 					world.place_at_spawn(ev["spawn"])
 					Player.arrive(ev["area"], world_spawn_name(ev["spawn"]))
 					_cam_center = Vector2.INF
@@ -1340,6 +1418,18 @@ func _handle(events: Array[Dictionary]) -> void:
 				shove(ev)
 			"wake":
 				wake_den(ev)
+			"repair":
+				repair(ev)
+			"pickup":
+				Story.rebuild.take(world.id, str(ev["id"]))
+				GameState.changed.emit()
+				if sound != null:
+					sound.play("rustle")
+				var it: Dictionary = Story.rebuild_config().get("items", {}).get(ev["item"], {})
+				say(GameStrings.text(str(it.get("picked", ""))))
+			"peeling":
+				if sound != null:
+					sound.play("rustle")
 
 
 ## Quieter with distance from Fern; -80 dB (silent) past hunt.hear_px.
@@ -1434,6 +1524,8 @@ func _cutscene_events(events: Array[Dictionary]) -> void:
 					sound.play(str(ev["name"]))
 			"shake":
 				shake(float(ev["s"]))
+			"assign":
+				world_view.assigned = ev["ids"]
 			"end":
 				_speaker = ""
 				if dialogue.is_open:
@@ -1567,9 +1659,10 @@ func _place_overlays() -> void:
 	touch.highlight = world.focus_id != "" and not world.is_talking() and not world.is_busy() and not world.is_leaping()
 	touch.hunt_buttons = world.hunt != null
 	touch.can_pounce = world.can_pounce()
-	touch.carrying = world.carrying() != ""
+	touch.carrying = world.carrying_prey()
 	_place_prompt_label()
 	_place_goal()
+	_place_checklist()
 	message.visible = _message_t > 0.0 and not is_talking()
 	if message.visible:
 		# Over Fern's head, kept inside the safe area.
@@ -1599,18 +1692,54 @@ func _place_goal() -> void:
 	goal_label.position = metrics.snap(needs_hud.hud_rect.position + Vector2(0, needs_hud.hud_rect.size.y + 2.0))
 
 
+## The rebuild checklist (while rebuilding; not over cutscenes, talks,
+## fades or the Name Editor).
+func _place_checklist() -> void:
+	checklist.visible = Story.rebuilding() and not naming() and not in_cutscene() and not is_talking() and not (travel != null and travel.busy())
+	if not checklist.visible:
+		return
+	var jobs: Array = []
+	for j: Dictionary in Story.rebuild.jobs():
+		jobs.append({"label": GameStrings.text(str(j["label"])), "n": j["n"], "total": j["total"]})
+	checklist.set_jobs(GameStrings.text("rebuild.title"), jobs)
+	var safe: Rect2 = metrics.safe_rect
+	var inset := float(tuning.get("ui", {}).get("button_inset", 12))
+	var top := float(tuning.get("needs_hud", {}).get("checklist_top", 70))
+	checklist.place(Vector2(safe.end.x - inset, safe.position.y + top), metrics.snap)
+
+
+## "Needs 2 branches, 1 bark" for a den's repair spot.
+func _needs_text(spot_id: String) -> String:
+	var left: Dictionary = Story.rebuild.needs_left(spot_id)
+	var items: Dictionary = Story.rebuild_config().get("items", {})
+	var parts: Array[String] = []
+	for item: String in left:
+		var it: Dictionary = items.get(item, {})
+		var key := str(it.get("one" if int(left[item]) == 1 else "many", item))
+		parts.append(GameStrings.text(key).replace("{n}", str(left[item])))
+	return GameStrings.text("rebuild.needs").replace("{list}", ", ".join(parts))
+
+
 ## The focused place's name (a spot's `label`) just over its paw prompt,
 ## while the prompt shows and no line is being said.
 func _place_prompt_label() -> void:
 	var sp: Dictionary = world.spot_by_id(world.focus_id)
 	var key: String = str(sp.get("label", ""))
+	var text := ""
 	if world.focus_id == _rest_spot() and world.id == str(Story.rescue().get("rest_area", "")) and Story.can_rest():
 		key = str(Story.rescue().get("rest_label", "story.sleep_label"))
+	if str(sp.get("event", "")) == "repair":
+		text = _needs_text(sp["id"])
+	elif world.focus_kind() == "pickup":
+		var pk: Dictionary = world.pickup_by_id(world.focus_id.trim_prefix(world.PICKUP_PREFIX))
+		key = str(Story.rebuild_config().get("items", {}).get(pk.get("item", ""), {}).get("label", ""))
+	if text == "" and key != "":
+		text = GameState.format_text(GameStrings.text(key))
 	var paw: Sprite2D = world_view.paw
-	prompt_label.visible = key != "" and paw.visible and _message_t <= 0.0 and not in_cutscene() and not (travel != null and travel.busy())
+	prompt_label.visible = text != "" and paw.visible and _message_t <= 0.0 and not in_cutscene() and not (travel != null and travel.busy())
 	if not prompt_label.visible:
 		return
-	prompt_label.text = GameState.format_text(GameStrings.text(key))
+	prompt_label.text = text
 	prompt_label.reset_size()
 	var top := world_to_ui(paw.position + Vector2(paw.texture.get_width() / 2.0, -1.0))
 	var pos := top - Vector2(prompt_label.size.x / 2.0, prompt_label.size.y)

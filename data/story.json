@@ -72,5 +72,27 @@
 		"goal_driven": "story.goal_driven",
 		"rest_message": "story.raid_rest",
 		"meal": {"groups": [["wick", "bram"], ["sorrel"], ["rook"]], "reserve": 2, "eat_s": 3.0, "speed": 40, "side_px": [-20, 22]}
+	},
+	"_rebuild_note": "The rogue raid, Part D (scripts/core/rebuild.gd). In the morning after the raid (raid = morning) the meeting cutscene plays as Fern comes into camp (meeting_area): Larch on the rock, the tribe gathered, Rook assigns the gathering team (team: picked icons); raid = rebuild. The checklist shows jobs (branch / bark: what the dens have been given of what they need; paths / prey: Part E). Pickups (layout 'pickups': id, item, pos, hold_s) in the hunting grounds give Fern one item to carry (bark: hold the paw for hold_s); each torn den has a repair spot (dens[].spot, only while rebuilding and not yet whole) that takes what it still needs; when it has everything (needs) its damage is repaired and its flag set, after a short fade.",
+	"rebuild": {
+		"meeting_cutscene": "res://data/cutscenes/rebuild_meeting.json",
+		"goal": "story.goal_rebuild",
+		"team": ["fern", "bram", "wick"],
+		"dens": [
+			{"id": "apprentices", "damage": "den_apprentices", "flag": "fixed_apprentices", "spot": "repair_apprentices", "needs": {"branch": 2, "bark": 1}},
+			{"id": "warriors", "damage": "den_warriors", "flag": "fixed_warriors", "spot": "repair_warriors", "needs": {"branch": 2, "bark": 2}},
+			{"id": "leader", "damage": "den_leader", "flag": "fixed_leader", "spot": "repair_leader", "needs": {"branch": 2, "bark": 1}}
+		],
+		"jobs": [
+			{"id": "branch", "label": "rebuild.job_branch"},
+			{"id": "bark", "label": "rebuild.job_bark"},
+			{"id": "paths", "label": "rebuild.job_paths", "total": 4},
+			{"id": "prey", "label": "rebuild.job_prey", "total": 5}
+		],
+		"items": {
+			"branch": {"one": "rebuild.branch_1", "many": "rebuild.branch_n", "picked": "rebuild.picked_branch", "label": "rebuild.branch_label", "ground": "item.branch"},
+			"bark": {"one": "rebuild.bark_1", "many": "rebuild.bark_n", "picked": "rebuild.picked_bark", "label": "rebuild.peel_label", "ground": "decor.loose_bark"}
+		},
+		"den_whole": "rebuild.den_whole"
 	}
 }

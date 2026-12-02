@@ -139,6 +139,11 @@ func stick_rect() -> Rect2:
 	return Rect2(stick_base - Vector2.ONE * stick_radius, Vector2.ONE * stick_radius * 2.0)
 
 
+## The paw button is held down now (peeling bark needs a hold).
+func paw_held() -> bool:
+	return _button_finger != -1
+
+
 ## Releases everything (when hidden or paused).
 func reset() -> void:
 	_stick_finger = -1

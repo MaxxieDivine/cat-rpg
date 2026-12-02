@@ -35,6 +35,9 @@
 		{"id": "rogue_b", "art": "cat.rogue_b.sit", "pos": [392, 246], "footprint": [18, 5], "talk_radius": 20, "behavior": "sit", "facing": -1, "event": "shove", "work": "dirt", "when": {"rogues_in_camp": true}}
 	],
 	"spots": [
+		{"id": "repair_warriors", "rect": [234, 100, 28, 1], "talk_radius": 14, "prompt": [248, 76], "event": "repair", "only_when": {"raid": "rebuild", "fixed_warriors": false}},
+		{"id": "repair_leader", "rect": [431, 169, 14, 1], "talk_radius": 8, "prompt": [438, 154], "event": "repair", "only_when": {"raid": "rebuild", "fixed_leader": false}},
+		{"id": "repair_apprentices", "rect": [586, 100, 28, 1], "talk_radius": 14, "prompt": [600, 76], "event": "repair", "only_when": {"raid": "rebuild", "fixed_apprentices": false}},
 		{"id": "wake_warriors", "rect": [234, 100, 28, 1], "talk_radius": 14, "prompt": [248, 76], "label": "story.wake_warriors_label", "event": "wake", "only_when": {"raid": "shoved", "woke_warriors": false}},
 		{"id": "wake_leader", "rect": [431, 169, 14, 1], "talk_radius": 8, "prompt": [438, 154], "label": "story.wake_leader_label", "event": "wake", "only_when": {"raid": "shoved", "woke_leader": false}},
 		{"id": "wake_apprentices", "rect": [586, 100, 28, 1], "talk_radius": 14, "prompt": [600, 76], "label": "story.wake_apprentices_label", "event": "wake", "only_when": {"raid": "shoved", "woke_apprentices": false}},

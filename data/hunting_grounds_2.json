@@ -47,6 +47,17 @@
 		{"id": "bank_3", "pos": [590, 132]},
 		{"id": "bank_4", "pos": [800, 127]}
 	],
+	"_pickups_note": "The rebuild (Part D): fallen branches and trees with loose bark Fern can carry home (shown only while the camp is being rebuilt).",
+	"pickups": [
+		{"id": "branch_1", "item": "branch", "pos": [120, 330]},
+		{"id": "branch_2", "item": "branch", "pos": [300, 250]},
+		{"id": "branch_3", "item": "branch", "pos": [480, 226]},
+		{"id": "branch_4", "item": "branch", "pos": [560, 290]},
+		{"id": "branch_5", "item": "branch", "pos": [740, 345]},
+		{"id": "bark_1", "item": "bark", "pos": [620, 192], "hold_s": 1.5},
+		{"id": "bark_2", "item": "bark", "pos": [110, 176], "hold_s": 1.5},
+		{"id": "bark_3", "item": "bark", "pos": [320, 406], "hold_s": 1.5}
+	],
 	"prey_spots": [
 		{"id": "spot_1", "pos": [214, 300]},
 		{"id": "spot_2", "pos": [488, 338]},
@@ -77,6 +88,7 @@
 		"tree_b": {"art": "prop.trunk", "canopy": "prop.canopy_b", "canopy_offset": [0, -20], "footprint": [8, 4], "shadow": "shadow.l", "sway": "canopy"}
 	},
 	"props": [
+		{"type": "tree_b", "pos": [110, 170]},
 		{"type": "bush_round", "pos": [36, 234]},
 		{"type": "bush_small", "pos": [34, 294]},
 		{"type": "bush_wide", "pos": [120, 380], "flip": true},

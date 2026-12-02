@@ -151,8 +151,9 @@ func test_every_preset_loads() -> void:
 				want = "outside"  # stepping into camp starts the raid (test_raid_night.gd)
 			check_eq(GameState.get_flag(f), want, "%s: %s" % [id, f])
 		# Story scenes that start by themselves: the rogue meeting
-		# (test_raid.gd), the raid waking Fern (test_raid_night.gd).
-		check(Story.meeting_due() or Story.raid_waking() or (not g.in_cutscene() and not g.is_talking()), "%s: nothing playing" % id)
+		# (test_raid.gd), the raid waking Fern (test_raid_night.gd), the
+		# rebuilding meeting (test_rebuild.gd).
+		check(Story.meeting_due() or Story.raid_waking() or Story.rebuild_meeting_due() or (not g.in_cutscene() and not g.is_talking()), "%s: nothing playing" % id)
 	check(not g.jump_to("no_such_preset"), "unknown preset refused")
 	_close(app)
 

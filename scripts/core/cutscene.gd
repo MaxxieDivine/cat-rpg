@@ -26,6 +26,10 @@ extends RefCounted
 ##       Reused by every tribe meeting (the raid's Parts A and D, 3.2).
 ##   {"leave": npc id, "to": [[x, y], ...], "speed": px/s}  the cat walks
 ##       that route and out of the area (World.leave_npc(); doesn't wait).
+##   {"home": [npc ids]}  those cats walk back to where they started and are
+##       themselves again (World.send_home(); doesn't wait).
+##   {"assign": [ids]}  marks cats ("fern" too) as picked for a job (event
+##       "assign": game.gd shows the circled patrol icon over them).
 ##   {"sound": name}  plays an sfx (data/audio.json; event "sound").
 ##   {"shake": seconds}  shakes the screen (event "shake").
 ##   {"wait": seconds}  a pause.
@@ -45,7 +49,7 @@ extends RefCounted
 ## (close the box: the next step isn't a line), {"type": "end"}.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
-const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather", "sound", "shake", "leave"]
+const STEP_KINDS := ["camera", "move", "face", "say", "wait", "set", "pose", "place", "gather", "sound", "shake", "leave", "home", "assign"]
 ## Slot spacing in a gather zone (world px: across, row to row).
 const GATHER_GAP := Vector2(26, 18)
 
@@ -184,6 +188,11 @@ func _next() -> Array[Dictionary]:
 			state.apply_set(s["set"])
 		elif s.has("sound"):
 			ev.append({"type": "sound", "name": str(s["sound"])})
+		elif s.has("home"):
+			for id in s["home"]:
+				world.send_home(str(id))
+		elif s.has("assign"):
+			ev.append({"type": "assign", "ids": s["assign"]})
 		elif s.has("leave"):
 			var route: Array = []
 			for pt in s.get("to", []):

@@ -166,6 +166,33 @@ var drive:
 		return story.drive
 
 
+## The rebuild, Part D: see scripts/core/story.gd and rebuild.gd.
+var rebuild:
+	get:
+		return story.rebuild
+
+
+func rebuild_config() -> Dictionary:
+	return story.rebuild_config()
+
+
+func rebuild_meeting_due() -> bool:
+	return story.rebuild_meeting_due(GameState.state)
+
+
+func rebuilding() -> bool:
+	return story.rebuilding(GameState.state)
+
+
+## Drops `item` at a den's repair spot (see rebuild.gd deliver()).
+func deliver_material(key: String, item: String) -> String:
+	var r: String = story.rebuild.deliver(GameState.state, key, item)
+	if r != "not_needed" and r != "none":
+		GameState.changed.emit()
+		changed.emit()
+	return r
+
+
 func bedtime() -> bool:
 	return story.bedtime(GameState.state)
 

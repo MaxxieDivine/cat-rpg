@@ -90,6 +90,16 @@ var paw: Sprite2D
 var rank_marks: Dictionary = {}
 ## Scent spot sprites by spot id (Ground layer).
 var scent_nodes: Dictionary = {}
+## The rebuild's pickups (Part D): id -> {"item": Sprite2D (y-sorted),
+## "ring": Sprite2D (Ground)}; shown while the world wants them.
+var pickup_nodes: Dictionary = {}
+## Cats (and "fern") picked for a job by the deputy: the circled patrol
+## icon over them (game.gd sets it; the rebuild's gathering team).
+var assigned: Array = []
+## The ring that fills while Fern peels bark (Overlay).
+var peel_ring: Node2D
+## Carried item -> its art (tuning.json carry.art).
+var _carry_art: Dictionary = {}
 ## Story marks (world.trail_marks, world.way_mark): scent rings on the
 ## Ground layer along the rogue's trail, and a bobbing ">>" on the Overlay.
 var trail_nodes: Array[Sprite2D] = []
@@ -181,6 +191,7 @@ var _tuning: Dictionary = {}
 
 func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 	_tuning = tuning
+	_carry_art = tuning.get("carry", {}).get("art", {})
 	world = w
 	day = day_cycle
 	_rng.seed = 1234
@@ -346,6 +357,27 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 		sc.visible = false
 		_ground.add_child(sc)
 		scent_nodes[ss["id"]] = sc
+	for pk: Dictionary in world.pickups:
+		if not world.pickups_wanted.has(pk["id"]):
+			continue  # only while the rebuild wants it (no nodes otherwise)
+		var ring := Sprite2D.new()
+		ring.name = "PickupRing_" + str(pk["id"])
+		ring.texture = AssetCatalog.texture("ui.scent_ring")
+		ring.centered = false
+		ring.offset = -(ring.texture.get_size() / 2.0).floor()
+		ring.position = (pk["pos"] as Vector2).round()
+		ring.visible = false
+		_ground.add_child(ring)
+		var it := Sprite2D.new()
+		it.name = "Pickup_" + str(pk["id"])
+		var key := "decor.loose_bark" if pk["item"] == "bark" else "item.branch"
+		it.texture = AssetCatalog.texture(key)
+		it.centered = false
+		it.offset = Vector2(-floorf(it.texture.get_width() / 2.0), -it.texture.get_height())
+		it.position = (pk["pos"] as Vector2).round() + Vector2(0, 1)
+		it.visible = false
+		_sorted.add_child(it)
+		pickup_nodes[pk["id"]] = {"item": it, "ring": ring}
 	_make_life()
 	_make_sky()
 	# Indoors: no sky, no butterflies.
@@ -380,6 +412,10 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 	alert_bars.name = "AlertBars"
 	alert_bars.draw.connect(_draw_alert_bars)
 	overlay.add_child(alert_bars)
+	peel_ring = Node2D.new()
+	peel_ring.name = "PeelRing"
+	peel_ring.draw.connect(_draw_peel_ring)
+	overlay.add_child(peel_ring)
 	courage_bars = Node2D.new()
 	courage_bars.name = "CourageBars"
 	courage_bars.draw.connect(_draw_courage_bars)
@@ -589,6 +625,10 @@ func sync(dt: float = 0.0) -> void:
 		npc_nodes[id].sync(npc, dt, world.focus_id == id, world.talk_id == id)
 	if pile != null:
 		pile.sync(world.pile)
+	for pid: String in pickup_nodes:
+		var on: bool = world.pickups_wanted.has(pid)
+		pickup_nodes[pid]["item"].visible = on
+		pickup_nodes[pid]["ring"].visible = on
 	for sid: String in scent_nodes:
 		var sc: Sprite2D = scent_nodes[sid]
 		sc.visible = world.scent_wanted.has(sid)
@@ -850,6 +890,11 @@ func _sync_hunt(dt: float) -> void:
 	var carrying: bool = world.carrying() != ""
 	mouth.visible = carrying
 	if carrying:
+		var art := str(_carry_art.get(world.carrying(), "life.mouse_carried"))
+		if mouth.get_meta("art", "life.mouse_carried") != art:
+			mouth.texture = AssetCatalog.texture(art)
+			mouth.offset = -(mouth.texture.get_size() / 2.0).floor()
+			mouth.set_meta("art", art)
 		var mp: Array = _hunt.get("mouth_px", [9, -6])
 		mouth.position = Vector2(float(mp[0]) * world.facing, float(mp[1]))
 		mouth.flip_h = world.facing < 0
@@ -862,6 +907,7 @@ func _sync_hunt(dt: float) -> void:
 		ring.position = (target["pos"] as Vector2).round() + Vector2(0, -1)
 	alert_bars.queue_redraw()
 	courage_bars.queue_redraw()
+	peel_ring.queue_redraw()
 	if world.hunt == null:
 		return
 	var seen := {}
@@ -925,6 +971,20 @@ func _shake_grass_near(p: Vector2, radius: float) -> void:
 		if n.position.distance_to(p) <= radius and r["t"] <= 0.0:
 			r["t"] = dur
 			r["dir"] = 1.0 if _rng.randf() < 0.5 else -1.0
+
+
+## A ring over the bark that fills while Fern peels it (hold the paw).
+func _draw_peel_ring() -> void:
+	if world == null or world.action != "peel" or world.action_total <= 0.0:
+		return
+	var p: float = clampf(1.0 - world.action_t / world.action_total, 0.0, 1.0)
+	# Above her rank and team icons.
+	var at: Vector2 = (world.player_pos + Vector2(0, -44)).round()
+	var ink := Color(str(palette.get("ink", "#1c1824")))
+	var fill := Color(str(_palette_ui.get("select", "#ffd873")))
+	peel_ring.draw_arc(at, 6.0, 0.0, TAU, 20, ink, 3.0, false)
+	if p > 0.0:
+		peel_ring.draw_arc(at, 6.0, -PI / 2.0, -PI / 2.0 + TAU * p, 20, fill, 2.0, false)
 
 
 ## A bar over each rogue in the raid: his courage (full = sure of himself,
@@ -1044,11 +1104,11 @@ func _sync_ranks() -> void:
 		var mark: Sprite2D = rank_marks[id]
 		mark.visible = mark.texture != null
 		var pm: Sprite2D = patrol_marks.get(id)
-		var could: bool = pm != null and Patrols.could_go(id)
+		var could: bool = pm != null and (Patrols.could_go(id) or assigned.has(id))
 		if pm != null:
 			pm.visible = could
 			if could:
-				var key := "ui.patrol_picked" if Patrols.picked(id) else "ui.patrol"
+				var key := "ui.patrol_picked" if Patrols.picked(id) or assigned.has(id) else "ui.patrol"
 				if pm.get_meta("key", "") != key:
 					pm.texture = AssetCatalog.texture(key)
 					pm.set_meta("key", key)
@@ -1118,6 +1178,9 @@ func focus_head() -> Vector2:
 			return world.spot_by_id(world.focus_id)["prompt"]
 		"scent":
 			return world.scent_by_id(world.focus_id.trim_prefix(world.SCENT_PREFIX))["pos"] + Vector2(0, -4)
+		"pickup":
+			var pk: Dictionary = world.pickup_by_id(world.focus_id.trim_prefix(world.PICKUP_PREFIX))
+			return pk["pos"] + Vector2(0, -14 if pk["item"] == "bark" else -6)
 	return Vector2.ZERO
 
 

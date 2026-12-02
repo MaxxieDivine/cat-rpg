@@ -1,0 +1,18 @@
+{
+	"id": "rebuild_meeting",
+	"_note": "The rogue raid, Part D: the morning after the raid, Larch calls the tribe beneath the rock about rebuilding; Rook assigns the gathering team (assign: the circled patrol icons). Sets raid = rebuild; the checklist appears.",
+	"steps": [
+		{"camera": [452, 164], "s": 1.2},
+		{"say": "larch", "text": "Gather beneath the rock, everyone."},
+		{"gather": ["bram", "sorrel", "wick"], "zone": "GatherArea", "toward": "MeetingSpot", "fern": true, "speed": 55},
+		{"say": "larch", "text": "Last night they took our food and tore at our home. They didn't take our courage."},
+		{"say": "larch", "text": "We rebuild today. Branches and bark for the dens. The paths need clearing."},
+		{"say": "larch", "text": "And the fresh-catch pile is empty."},
+		{"assign": ["fern", "bram", "wick"]},
+		{"say": "rook", "text": "Apprentice, you're with the gathering team. {name_bram} and {name_wick}, you too."},
+		{"say": "rook", "text": "Branches from the hunting grounds, bark off the old trees. Bring them to the dens."},
+		{"camera": "player", "s": 1.0},
+		{"home": ["bram", "sorrel", "wick"]},
+		{"set": {"raid": "rebuild"}}
+	]
+}

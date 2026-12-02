@@ -506,6 +506,72 @@ func debris(w: int, h: int, seed: int) -> Image:
 	return img
 
 
+## A fallen branch (the rebuild): one long stick, slightly bent, with a
+## side twig and two leaves, outlined.
+func branch(w: int, h: int, seed: int) -> Image:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var bark := ramp("bark")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	var y0 := float(h) * 0.65
+	var bend := rng.randf_range(-1.2, 1.2)
+	for x in range(1, w - 1):
+		var u := float(x) / float(w - 1)
+		var y := int(roundf(y0 + bend * sin(u * PI)))
+		for dy in 2:
+			var yy := clampi(y + dy, 1, h - 2)
+			img.set_pixel(x, yy, bark[2] if dy == 0 else bark[1])
+			mask[yy * w + x] = 1
+	# A side twig up and to the right, from a third of the way along.
+	var tx := int(w / 3)
+	for i in mini(4, h - 3):
+		var p := Vector2i(tx + i, int(y0) - 1 - i)
+		if p.y >= 1:
+			img.set_pixelv(p, bark[1])
+			mask[p.y * w + p.x] = 1
+	for p in [Vector2i(tx + 4, maxi(1, int(y0) - 4)), Vector2i(w - 3, maxi(1, int(y0) - 1))]:
+		img.set_pixelv(p, c("leaf.3"))
+		mask[p.y * w + p.x] = 1
+	_outline(img, mask, c("ink"))
+	return img
+
+
+## A strip of peeled bark (carried): pale inner side up, dark ridges.
+func bark_strip(w: int, h: int) -> Image:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var bark := ramp("bark")
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	for y in range(1, h - 1):
+		for x in range(1, w - 1):
+			var col: Color = c("dirt.2") if y == 1 else (bark[2] if x % 3 else bark[0])
+			img.set_pixel(x, y, col)
+			mask[y * w + x] = 1
+	_outline(img, mask, c("ink"))
+	return img
+
+
+## Loose bark on a trunk (the rebuild): a pale lifted flap with a dark gap
+## behind it, the bottom curling away.
+func loose_bark(w: int, h: int) -> Image:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var bark := ramp("bark")
+	for y in h:
+		for x in w:
+			var edge := x == 0 or x == w - 1
+			var col: Color = c("dirt.2") if (x + y) % 4 else c("dirt.1")
+			if edge:
+				col = bark[0]
+			if y >= h - 3 and x >= w - 3:
+				continue  # the curl
+			img.set_pixel(x, y, col)
+	for y in range(2, h - 2):
+		img.set_pixel(1, y, c("ink"))
+	return img
+
+
 ## Periodic soft noise 0..1 (tiles every `w` x `h` px).
 static func _wrap_noise(x: float, y: float, w: float, h: float, a: float, b: float) -> float:
 	var u := TAU * x / w
