@@ -30,6 +30,16 @@
 		{"id": "north_2", "pos": [540, 50]},
 		{"id": "north_3", "pos": [760, 56]}
 	],
+	"_pickups_note": "The rebuild (Part D): fallen branches and trees with loose bark Fern can carry home (shown only while the camp is being rebuilt).",
+	"pickups": [
+		{"id": "branch_1", "item": "branch", "pos": [140, 280]},
+		{"id": "branch_2", "item": "branch", "pos": [330, 236]},
+		{"id": "branch_3", "item": "branch", "pos": [600, 124]},
+		{"id": "branch_4", "item": "branch", "pos": [690, 250]},
+		{"id": "branch_5", "item": "branch", "pos": [880, 140]},
+		{"id": "bark_1", "item": "bark", "pos": [760, 236], "hold_s": 1.5},
+		{"id": "bark_2", "item": "bark", "pos": [470, 36], "hold_s": 1.5}
+	],
 	"prey_spots": [
 		{"id": "spot_1", "pos": [292, 104]},
 		{"id": "spot_2", "pos": [575, 282]},

@@ -208,6 +208,11 @@
 		"recovery_spawn": "nest",
 		"message_font": 20
 	},
+	"carry": {
+		"_note": "What Fern can carry in her mouth (one thing at a time, Player.carried_item): art = the sprite at hunt.mouth_px; prey = the items that are food (eaten, given, put on the pile). Building materials (the rebuild) only go to a den's repair spot.",
+		"prey": ["mouse"],
+		"art": {"mouse": "life.mouse_carried", "branch": "item.branch_carried", "bark": "item.bark_carried"}
+	},
 	"hunt": {
 		"_note": "Hunting (scripts/core/hunt_tuning.gd; exported on the Hunting autoload). Alert is 0..1: rises per second by look_rise (Fern moves while the head is up), walk_rise (moves uncrouched within noise_px), close_rise (moves uncrouched within close_px); falls by alert_fall while she holds still. Ranges are [min, max] seconds.",
 		"crouch_speed": 30,

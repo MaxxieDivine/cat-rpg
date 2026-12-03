@@ -166,6 +166,19 @@ var drink_radius := 12.0
 ## can't move meanwhile.
 var action := ""
 var action_t := 0.0
+## How long the current action lasts in all (for progress rings).
+var action_total := 0.0
+## Things Fern can pick up and carry home (the rebuild: layout "pickups":
+## {"id", "item", "pos", "hold_s", "talk_radius"}); only those in
+## `pickups_wanted` (id -> true; game.gd fills it) show and take focus.
+## Focus id "pickup:<id>", kind "pickup". hold_s > 0: an action ("peel")
+## that the player keeps the paw held for (cancel_peel() if let go).
+var pickups: Array[Dictionary] = []
+var pickups_wanted: Dictionary = {}
+const PICKUP_PREFIX := "pickup:"
+var _peeling := ""
+## What Fern can carry and which of it is prey (tuning.json "carry").
+var prey_items: Array = ["mouse"]
 var eat_s := 1.6
 var drink_s := 1.6
 ## Mice here (null in an area without prey_spots), and the shared hunting
@@ -284,6 +297,7 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 	var nd: Dictionary = t.get("needs", {})
 	eat_s = float(nd.get("eat_s", eat_s))
 	mark_s = float(t.get("patrol", {}).get("mark_s", mark_s))
+	prey_items = t.get("carry", {}).get("prey", prey_items)
 	drink_s = float(nd.get("drink_s", drink_s))
 
 	id = str(w.get("id", ""))
@@ -371,6 +385,11 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 		var spos := _vec(ss.get("pos", [0, 0]))
 		scent_spots.append({"id": str(ss.get("id", "")), "pos": spos,
 			"rect": Rect2(spos - Vector2(8, 2), Vector2(16, 4)), "talk_radius": float(ss.get("talk_radius", 14))})
+	for pk: Dictionary in w.get("pickups", []):
+		var ppos := _vec(pk.get("pos", [0, 0]))
+		pickups.append({"id": str(pk.get("id", "")), "item": str(pk.get("item", "")), "pos": ppos,
+			"rect": Rect2(ppos - Vector2(6, 2), Vector2(12, 4)), "talk_radius": float(pk.get("talk_radius", 12)),
+			"hold_s": float(pk.get("hold_s", 0.0))})
 	var mk: Dictionary = w.get("markers", {})
 	for n: String in mk:
 		markers[n] = _vec(mk[n])
@@ -982,6 +1001,9 @@ func step(dt: float, move: Vector2, run: bool, crouch: bool = false) -> Array[Di
 				scent_wanted[_marking] = true
 				events.append({"type": "scent", "id": _marking})
 				_marking = ""
+			if action == "peel" and _peeling != "":
+				events.append_array(_pick_up(pickup_by_id(_peeling)))
+				_peeling = ""
 			action = ""
 			_update_focus()
 	_step_npcs(dt)
@@ -1049,6 +1071,39 @@ func is_leaping() -> bool:
 
 func carrying() -> String:
 	return player_state.carried_item if player_state != null else ""
+
+
+## Carrying prey (eaten, given, put on the pile), not a building material.
+func carrying_prey() -> bool:
+	return carrying() != "" and prey_items.has(carrying())
+
+
+func pickup_by_id(pid: String) -> Dictionary:
+	for pk in pickups:
+		if pk["id"] == pid and pid != "":
+			return pk
+	return {}
+
+
+## Fern takes pickup `pk` in her mouth: it's gone from the ground.
+func _pick_up(pk: Dictionary) -> Array[Dictionary]:
+	if pk.is_empty():
+		return []
+	player_state.carried_item = pk["item"]
+	pickups_wanted.erase(pk["id"])
+	_update_focus()
+	return [{"type": "pickup", "id": pk["id"], "item": pk["item"], "pos": pk["pos"]}]
+
+
+## The player let go of the paw while peeling: nothing taken.
+func cancel_peel() -> bool:
+	if action != "peel":
+		return false
+	action = ""
+	action_t = 0.0
+	_peeling = ""
+	_update_focus()
+	return true
 
 
 ## The mouse a pounce would go for now ({} if none): crouched, carrying
@@ -1121,7 +1176,7 @@ func _step_leap(dt: float, events: Array[Dictionary]) -> void:
 ## Eats what Fern carries (the phone's Eat button; interact with nothing in
 ## focus does the same): +hunger like a bite from the pile.
 func eat_carried(needs = null) -> Array[Dictionary]:
-	if carrying() == "" or is_talking() or is_busy() or is_leaping():
+	if not carrying_prey() or is_talking() or is_busy() or is_leaping():
 		return []
 	if needs != null and needs.is_full():
 		return [{"type": "message", "key": "needs.not_hungry"}]
@@ -1142,7 +1197,26 @@ func eat_carried(needs = null) -> Array[Dictionary]:
 func interact(needs = null) -> Array[Dictionary]:
 	if is_talking() or is_busy() or is_leaping():
 		return []
-	if carrying() != "":
+	if focus_id.begins_with(PICKUP_PREFIX):
+		var pk := pickup_by_id(focus_id.trim_prefix(PICKUP_PREFIX))
+		if carrying() != "":
+			return [{"type": "message", "key": "rebuild.mouth_full"}]
+		if float(pk["hold_s"]) > 0.0:
+			_peeling = pk["id"]
+			_begin_action("peel", pk["hold_s"], pk["pos"])
+			return [{"type": "peeling", "id": pk["id"], "pos": pk["pos"]}]
+		_begin_action("drop", 0.3, pk["pos"])
+		return _pick_up(pk)
+	if carrying() != "" and not carrying_prey():
+		# A building material: only a repair spot takes it.
+		if focus_id == PILE_ID:
+			return [{"type": "message", "key": "rebuild.not_prey"}]
+		var mspot := spot_by_id(focus_id)
+		if not mspot.is_empty() and mspot["event"] != "":
+			return [{"type": mspot["event"], "spot": mspot["id"], "at": mspot["at"]}]
+		if focus_id == "":
+			return []
+	if carrying_prey():
 		var gift := npc_by_id(focus_id)
 		if focus_id == PILE_ID:
 			return _deliver()
@@ -1224,6 +1298,8 @@ func focus_kind() -> String:
 		return "pond"
 	if focus_id.begins_with(SCENT_PREFIX):
 		return "scent"
+	if focus_id.begins_with(PICKUP_PREFIX):
+		return "pickup"
 	if not spot_by_id(focus_id).is_empty():
 		return "spot"
 	return "npc"
@@ -1267,6 +1343,7 @@ func pond_point() -> Vector2:
 func _begin_action(kind: String, seconds: float, toward: Vector2) -> void:
 	action = kind
 	action_t = maxf(0.01, seconds)
+	action_total = action_t
 	player_vel = Vector2.ZERO
 	running = false
 	if absf(toward.x - player_pos.x) >= 2.0:
@@ -1686,6 +1763,13 @@ func _update_focus() -> void:
 		var d := distance_to_rect(sp["rect"])
 		if d <= sp["talk_radius"] and d < best_d:
 			best = sp["id"]
+			best_d = d
+	for pk in pickups:
+		if not pickups_wanted.has(pk["id"]):
+			continue
+		var d := distance_to_rect(pk["rect"])
+		if d <= pk["talk_radius"] and d < best_d:
+			best = PICKUP_PREFIX + str(pk["id"])
 			best_d = d
 	for ss in scent_spots:
 		if scent_wanted.get(ss["id"], true):

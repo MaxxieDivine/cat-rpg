@@ -72,9 +72,16 @@ extends RefCounted
 ##   the last rogue (Slate) leaves once the others have and every den is up:
 ##   driven_cutscene (raid = driven -> settled: Rook and Bram guard the
 ##   entrance); sleeping then wakes Fern in the morning (raid = morning)
+##
+## Part D, rebuilding (data/story.json "rebuild"):
+##   rebuild_meeting_due()   the morning after: the meeting plays in camp
+##                           (raid = rebuild)
+##   rebuilding()            the checklist, pickups and repair spots are on
+##   rebuild                 scripts/core/rebuild.gd (saved)
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const RaidDrive := preload("res://scripts/core/raid_drive.gd")
+const Rebuild := preload("res://scripts/core/rebuild.gd")
 const CONFIG_PATH := "res://data/story.json"
 
 var config: Dictionary = {}
@@ -91,6 +98,8 @@ var meal_taken := 0
 var meal_done: Array[String] = []
 ## Driving the rogues out of camp (Part C).
 var drive = RaidDrive.new()
+## Rebuilding the camp (Part D).
+var rebuild = Rebuild.new()
 
 
 func _init(cfg: Dictionary = {}) -> void:
@@ -104,6 +113,8 @@ func reset() -> void:
 	meal_done.clear()
 	drive.configure(raid().get("courage", {}))
 	drive.reset(rogues())
+	rebuild.config = rebuild_config()
+	rebuild.reset()
 	lucky_chance = clampf(float(rescue().get("lucky_chance", 0.5)), 0.0, 1.0)
 	rng.seed = int(rescue().get("seed", 1))
 
@@ -256,6 +267,20 @@ func driving(state) -> bool:
 	return state.get_flag("raid") == "shoved" and bool(state.get_flag("rogues_in_camp")) and woken_count(state) > 0
 
 
+func rebuild_config() -> Dictionary:
+	return config.get("rebuild", {})
+
+
+## The morning after the raid, the tribe hasn't met about rebuilding yet.
+func rebuild_meeting_due(state) -> bool:
+	return state.get_flag("raid") == "morning"
+
+
+## The camp is being rebuilt.
+func rebuilding(state) -> bool:
+	return state.get_flag("raid") == "rebuild"
+
+
 ## Cat id -> marker name for the guards after the quick talk.
 func guards() -> Dictionary:
 	return raid().get("guards", {})
@@ -327,7 +352,7 @@ func can_hide(state) -> bool:
 ## The deputy hands out no patrols while the story needs Fern elsewhere
 ## (the investigation, then until the rescue is settled).
 func blocks_patrols(state) -> bool:
-	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state) or raid_on(state)
+	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state) or raid_on(state) or rebuild_meeting_due(state) or rebuilding(state)
 
 
 ## Fern told the deputy and the rescue isn't settled yet.
@@ -403,6 +428,8 @@ func prison_area() -> String:
 
 ## The story goal for the hud (a strings.json key), or "".
 func goal_key(state) -> String:
+	if rebuilding(state):
+		return str(rebuild_config().get("goal", "story.goal_rebuild"))
 	if raid_on(state):
 		match state.get_flag("raid"):
 			"woken":
@@ -519,7 +546,7 @@ func goal_counts(state) -> Dictionary:
 ## TODO(save): the save milestone (1.5) writes this next to
 ## GameState.save_data() and calls load_save_data() on load.
 func save_data() -> Dictionary:
-	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate(), "drive": drive.save_data()}
+	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate(), "drive": drive.save_data(), "rebuild": rebuild.save_data()}
 
 
 func load_save_data(d: Dictionary) -> void:
@@ -532,3 +559,4 @@ func load_save_data(d: Dictionary) -> void:
 		meal_done.append(str(id))
 	drive.reset(rogues())
 	drive.load_save_data(d.get("drive", {}))
+	rebuild.load_save_data(d.get("rebuild", {}))
