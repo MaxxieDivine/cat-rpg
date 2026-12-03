@@ -41,7 +41,7 @@ static func bake(cfg: Dictionary, id: String) -> Image:
 		"checker":
 			clear_background(src, false)
 		"black":
-			clear_background(src, true)
+			clear_background(src, true, int(p.get("clear_below", 16)))
 	var c: Array = p["crop"]
 	var img := src.get_region(Rect2i(int(c[0]), int(c[1]), int(c[2]), int(c[3])))
 	if p.get("flip", false):
@@ -65,9 +65,10 @@ static func bake(cfg: Dictionary, id: String) -> Image:
 
 ## Background pixels joined to the image's edge become transparent, for a
 ## source with no real alpha: light grey (a painted checkerboard) or, with
-## `black`, near-black (darker than the cat's dark-brown outline). The
+## `black`, near-black (every channel under `below`, default 16: darker than
+## the cat's outline; a black cat needs a lower one). The
 ## outline stops the fill, so whiskers, teeth and the outline stay.
-static func clear_background(img: Image, black: bool) -> void:
+static func clear_background(img: Image, black: bool, below: int = 16) -> void:
 	var w := img.get_width()
 	var h := img.get_height()
 	var seen := PackedByteArray()
@@ -91,7 +92,7 @@ static func clear_background(img: Image, black: bool) -> void:
 		var lo := minf(col.r, minf(col.g, col.b))
 		var hi := maxf(col.r, maxf(col.g, col.b))
 		if black:
-			if hi >= 16.0 / 255.0:
+			if hi >= float(below) / 255.0:
 				continue
 		elif lo <= 165.0 / 255.0 or hi - lo >= 10.0 / 255.0:
 			continue
