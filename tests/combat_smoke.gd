@@ -10,7 +10,12 @@ extends "res://tests/test_base.gd"
 ##   buttons switch the fox and Wick in and the dummy out (labels show the
 ##   AI state), Reset, Back;
 ## - gamepad: West swipes, South dodges;
-## - pixels: the arena on screen is the SubViewport at exactly k.
+## - pixels: the arena on screen is the SubViewport at exactly k;
+## - Part B, the fox: by keyboard, dodge the bite at the end of its tell and
+##   swipe in the opening until it flees (its label shows every state), the
+##   end panel, Enter = Again; by touch on a phone, lose: Fern backs off with
+##   her line, the panel in the safe area, Again, Back to scene select; by
+##   gamepad, South = Again, East = Back.
 ## With a display (--shots=<dir>) it saves screenshots (combat_*).
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
@@ -35,7 +40,7 @@ func after_each() -> void:
 	ScreenMetrics.override_fullscreen = -1
 	ScreenMetrics.fullscreen_requests = 0
 	Settings.reset()
-	for a in ["move_left", "move_right", "move_up", "move_down", "swipe", "dodge"]:
+	for a in ["move_left", "move_right", "move_up", "move_down", "swipe", "dodge", "run"]:
 		if InputMap.has_action(a):
 			Input.action_release(a)
 
@@ -61,13 +66,16 @@ func test_scene_select_opens_the_sandbox_by_touch() -> void:
 		_close(app)
 		return
 	check(sb.combat.player() != null and sb.combat.player().id == "fern", "Fern fights")
-	check(sb.combat.is_enabled("dummy"), "the dummy is up")
+	var roster: Array = JsonData.load_dict("res://data/combat.json")["fighters"]
+	for spec: Dictionary in roster:
+		var fid: String = spec["id"]
+		check_eq(sb.combat.is_enabled(fid), bool(spec.get("enabled", true)), "%s in / out as the data says" % fid)
+		check_eq(sb.fighter_views[fid].visible, bool(spec.get("enabled", true)), "%s drawn only if in" % fid)
+	check(sb.combat.is_enabled("fox") and not sb.combat.is_enabled("dummy"), "a 1v1 with the fox by default (Part B)")
 	check(sb.touch.visible and sb.touch.mode == "combat", "combat touch controls")
-	check(sb.fighter_views["fern"].visible and sb.fighter_views["dummy"].visible, "both drawn")
-	check(not sb.fighter_views["fox"].visible, "the fox is out (data says so)")
 	check(not sb.world_view.player.visible, "the overworld Fern is hidden")
-	check(sb.labels["dummy"].visible, "labels on")
-	check(sb.labels["dummy"].text.contains("%d/%d" % [sb.combat.fighter("dummy").health, sb.combat.fighter("dummy").max_health()]), "the dummy's label shows its health")
+	check(sb.labels["fox"].visible, "labels on")
+	check(sb.labels["fox"].text.contains("%d/%d" % [sb.combat.fighter("fox").health, sb.combat.fighter("fox").max_health()]), "the fox's label shows its health")
 	for id: String in sb.buttons:
 		var btn: Button = sb.buttons[id]
 		check(btn.size.y >= 48.0 and btn.size.x >= 48.0, "%s button is thumb-sized" % id)
@@ -185,7 +193,7 @@ func test_touch_controls_and_fighter_buttons_on_a_phone() -> void:
 	await _frames(2)
 	check(sb.combat.is_enabled("fox"), "the fox is in")
 	check(sb.fighter_views["fox"].visible, "drawn")
-	check(sb.labels["fox"].visible and sb.labels["fox"].text.contains("IDLE"), "its label shows its state (%s)" % sb.labels["fox"].text)
+	check(sb.labels["fox"].visible and sb.labels["fox"].text.contains(sb.combat.fighter("fox").ai_state) and sb.combat.fighter("fox").ai_state != "", "its label shows its state (%s)" % sb.labels["fox"].text)
 	check(sb.buttons["fighter_fox"].button_pressed, "its button is lit (in)")
 	check(sb.buttons["labels"].button_pressed, "Labels is lit (on)")
 	await _tap_button(app, _center(sb.buttons["fighter_dummy"]))
@@ -263,6 +271,144 @@ func test_inspector_numbers_change_the_fight() -> void:
 	_close(app)
 
 
+# --- Part B: the fox
+
+
+## The fox's label as it goes (the states seen, in order, no repeats).
+func _watch_label(sb: Control, seen: Array) -> void:
+	var fox = sb.combat.fighter("fox")
+	var l: Label = sb.labels["fox"]
+	if l.visible and fox.ai_state != "" and l.text.contains(fox.ai_state) and (seen.is_empty() or seen[-1] != fox.ai_state):
+		seen.append(fox.ai_state)
+
+
+func test_keyboard_dodge_the_bite_swipe_the_opening_and_win() -> void:
+	var app: Control = await _sandbox(DESKTOP, true)
+	var sb: Control = app.sandbox
+	var fern = sb.combat.player()
+	var fox = sb.combat.fighter("fox")
+	check(sb.fighter_views["fox"].cat != null, "the fox is drawn with its sheets")
+	# One more full swipe sends it running.
+	fox.health = int(floorf(fox.max_health() * fox.fstat("flee_below"))) + 4
+	var seen: Array = []
+	var dodged := false
+	var tell_shook := false
+	var until := Time.get_ticks_msec() + 20000
+	while not sb.combat.is_over() and Time.get_ticks_msec() < until:
+		_watch_label(sb, seen)
+		var to: Vector2 = fox.pos - fern.pos
+		if fox.state == "windup":
+			if sb.fighter_views["fox"].shake() != 0.0:
+				tell_shook = true
+			if fox.state_t > fox.fstat("windup_s") - 0.1 and fern.can_act():
+				Input.action_release("move_right")
+				Input.action_release("move_left")
+				_key(KEY_K)
+				dodged = true
+		elif fox.ai_state == "RECOVER" and dodged:
+			var right := to.x > 0.0
+			if absf(to.x) > 20.0:
+				Input.action_press("move_right" if right else "move_left")
+			else:
+				Input.action_release("move_right")
+				Input.action_release("move_left")
+				if fern.meter_full() and fern.can_act():
+					_key(KEY_J)
+		else:
+			Input.action_release("move_right")
+			Input.action_release("move_left")
+		await tree.process_frame
+	Input.action_release("move_right")
+	Input.action_release("move_left")
+	_watch_label(sb, seen)
+	check_eq(sb.combat.outcome, "win", "won by dodging and swiping in the opening (states %s)" % [seen])
+	check_eq(fern.health, fern.max_health(), "without being bitten")
+	for st in ["CHASE", "WINDUP", "BITE", "RECOVER", "FLEE"]:
+		check(seen.has(st), "the label showed %s" % st)
+	check(seen.find("WINDUP") < seen.find("BITE") and seen.find("BITE") < seen.find("RECOVER"), "tell, bite, opening in order")
+	check(tell_shook, "the tell shakes before the bite")
+	check(not sb.end_panel_open(), "no panel at once")
+	await _until(func() -> bool: return fox.gone, 4000)
+	check(fox.gone and not sb.fighter_views["fox"].visible, "the fox ran off the edge and is gone")
+	check(not sb.labels["fox"].visible, "its label too")
+	await _until(func() -> bool: return sb.end_panel_open(), 3000)
+	check(sb.end_panel_open(), "the end panel")
+	check_eq(sb.end_title.text, _s("combat.win"), "it says you won")
+	check(not sb.touch.visible, "no touch controls behind it")
+	await _shot(app, "combat_fox_win_desktop")
+	_key(KEY_J)
+	await _frames(2)
+	check(sb.combat.is_over() and sb.end_panel_open(), "J (swipe) doesn't press Again by accident")
+	_key(KEY_ENTER)
+	await _frames(2)
+	check(not sb.end_panel_open(), "Enter: Again")
+	check_eq(sb.combat.outcome, "", "a new fight")
+	check(not fox.gone and fox.health == fox.max_health(), "the fox is back at full")
+	_close(app)
+
+
+func test_touch_lose_back_off_and_back_on_a_phone() -> void:
+	var app: Control = await _sandbox(TARGET_PHONE, true)
+	var sb: Control = app.sandbox
+	var fern = sb.combat.player()
+	var fox = sb.combat.fighter("fox")
+	fern.health = 1
+	await _until(func() -> bool: return sb.combat.is_over(), 10000)
+	check_eq(sb.combat.outcome, "lose", "bitten at 1 health: lost")
+	check(fern.is_down(), "Fern is down, not dead")
+	check(sb.say_label.visible and sb.say_label.text == _s("combat.retreat_line"), "she says she backs off")
+	var d0: float = fern.pos.distance_to(fox.pos)
+	await _until(func() -> bool: return sb.end_panel_open(), 3000)
+	check(fern.pos.distance_to(fox.pos) > d0 + 4.0, "and backs away from the fox")
+	check(sb.end_panel_open(), "the end panel")
+	check_eq(sb.end_title.text, GameStrings_text("combat.lose", {"name": sb.display_name("fern")}), "it says she backed off")
+	check(not sb.touch.visible, "touch controls hidden behind it")
+	var panel := Rect2(sb.end_panel.position, sb.end_panel.size)
+	check(app.metrics.safe_rect.encloses(panel), "the panel is in the safe area")
+	for which in ["again", "back"]:
+		var b: Button = sb.end_buttons[which]
+		check(b.size.x >= 48.0 and b.size.y >= 48.0, "%s is thumb-sized" % which)
+	await _shot(app, "combat_fox_lose_phone")
+	# Again by touch, lose again, then Back.
+	await _tap_button(app, _center_global(sb.end_buttons["again"]))
+	await _frames(2)
+	check(not sb.end_panel_open() and sb.combat.outcome == "", "Again resets")
+	check(sb.touch.visible, "touch controls back")
+	check(not sb.say_label.visible, "the line is gone")
+	fern.health = 1
+	await _until(func() -> bool: return sb.end_panel_open(), 12000)
+	await _tap_button(app, _center_global(sb.end_buttons["back"]))
+	await _frames(3)
+	check(app.sandbox == null, "Back closes the sandbox")
+	check(app.scene_select != null and app.scene_select.is_open, "to scene select")
+	_close(app)
+
+
+func test_gamepad_again_and_back_on_the_end_panel() -> void:
+	var app: Control = await _sandbox(DESKTOP, true)
+	var sb: Control = app.sandbox
+	sb.combat.player().health = 1
+	await _until(func() -> bool: return sb.end_panel_open(), 12000)
+	check(sb.end_panel_open(), "lost: the panel")
+	_pad(JOY_BUTTON_A)
+	await _frames(2)
+	check(not sb.end_panel_open() and sb.combat.outcome == "", "South: Again")
+	sb.combat.player().health = 1
+	await _until(func() -> bool: return sb.end_panel_open(), 12000)
+	_pad(JOY_BUTTON_B)
+	await _frames(3)
+	check(app.sandbox == null, "East: Back")
+	_close(app)
+
+
+static func GameStrings_text(key: String, vars: Dictionary) -> String:
+	return preload("res://scripts/core/game_strings.gd").text(key, vars)
+
+
+func _center_global(c: Control) -> Vector2:
+	return c.get_global_rect().get_center()
+
+
 # --- helpers
 
 
@@ -291,11 +437,18 @@ func _app(cfg_: Array) -> Control:
 	return app
 
 
-## The app with the sandbox open (as scene select would).
-func _sandbox(cfg_: Array) -> Control:
+## The app with the sandbox open (as scene select would), set up as in
+## Part A: Fern and the dummy, the fox out (unless `fox`).
+func _sandbox(cfg_: Array, fox := false) -> Control:
 	var app: Control = await _app(cfg_)
 	app.open_screen("combat_sandbox")
 	await _frames(3)
+	var c = app.sandbox.combat
+	c.enabled["dummy"] = not fox
+	c.enabled["fox"] = fox
+	c.enabled["wick"] = false
+	app.sandbox._refresh_buttons()
+	app.sandbox.reset()
 	return app
 
 

@@ -1,5 +1,6 @@
 {
-	"_note": "The combat sandbox (scripts/core/combat.gd, fighter.gd; screen scripts/view/combat_sandbox.gd; arena data/combat_arena.json). 'defaults' are every fighter's numbers (fighter.gd STATS lists them all), 'kinds' change them per kind, 'fighters' is the roster: id, kind, team (cats / foes: swipes only hurt the other team), control (player / ai / none), pos (feet, arena px), facing, enabled (in the fight at start; the sandbox's buttons switch them too). Each fighter's numbers are also exported on its node (Arena/Sorted/Fighter_<id>) for the remote Inspector. Seconds are _s, world pixels _px.",
+	"_note": "The combat sandbox (scripts/core/combat.gd, fighter.gd; screen scripts/view/combat_sandbox.gd; arena data/combat_arena.json). 'defaults' are every fighter's numbers (fighter.gd STATS lists them all), 'kinds' change them per kind, 'fighters' is the roster: id, kind, team (cats / foes: swipes only hurt the other team), control (player / ai / none), pos (feet, arena px), facing, enabled (in the fight at start; the sandbox's buttons switch them too). Each fighter's numbers are also exported on its node (Arena/Sorted/Fighter_<id>) for the remote Inspector. Seconds are _s, world pixels _px. Part B: 'seed' seeds the AI's RNG (reset() starts it over); 'brain' picks an AI fighter's brain (scripts/core/fighter_ai.gd: 'fox'); the fox's windup_s is its tell, active_s + lunge_px its bite, recover_s its opening, strike_range where it winds up, backoff_px / backoff_speed the step back, rest_min_s..rest_max_s the pause before the next approach, flee_below the share of its health at which it runs off the arena (the win). retreat_s / retreat_speed: how far a downed player backs off (the loss).",
+	"seed": 7,
 	"defaults": {
 		"max_health": 100,
 		"move_speed": 70,
@@ -32,18 +33,30 @@
 		"weight": 1.0,
 		"immortal": false,
 		"anchored": false,
-		"home_speed": 20
+		"home_speed": 20,
+		"brain": "",
+		"strike_range": 30,
+		"aim_lock_s": 0.2,
+		"lunge_px": 0,
+		"backoff_px": 0,
+		"backoff_speed": 50,
+		"rest_min_s": 0.2,
+		"rest_max_s": 0.6,
+		"flee_below": 0,
+		"flee_speed": 110,
+		"retreat_s": 1.0,
+		"retreat_speed": 24
 	},
 	"kinds": {
 		"fern": {"art": "fern"},
 		"wick": {"art": "wick", "max_health": 80, "swipe_damage": 3, "meter_refill_s": 1.4},
-		"fox": {"art": "box", "max_health": 160, "move_speed": 60, "footprint": [18, 6], "hurtbox": [30, 14], "swipe_damage": 14, "swipe_reach": 16, "swipe_radius": 12, "windup_s": 0.5, "recover_s": 0.6, "weight": 1.6},
+		"fox": {"art": "fox", "brain": "fox", "max_health": 160, "move_speed": 58, "footprint": [18, 6], "hurtbox": [30, 14], "swipe_damage": 14, "swipe_reach": 14, "swipe_radius": 11, "windup_s": 0.55, "aim_lock_s": 0.2, "active_s": 0.12, "lunge_px": 14, "recover_s": 0.65, "strike_range": 30, "backoff_px": 18, "backoff_speed": 45, "rest_min_s": 0.2, "rest_max_s": 0.7, "flee_below": 0.25, "flee_speed": 110, "hitstun_s": 0, "weight": 1.6},
 		"dummy": {"art": "dummy", "max_health": 200, "move_speed": 0, "footprint": [14, 5], "hurtbox": [16, 16], "swipe_damage": 0, "swipe_reach": 0, "dodge_px": 0, "hitstun_s": 0, "invuln_s": 0.2, "immortal": true, "anchored": true, "weight": 1.5}
 	},
 	"fighters": [
 		{"id": "fern", "kind": "fern", "team": "cats", "control": "player", "pos": [150, 128], "facing": 1, "enabled": true},
-		{"id": "dummy", "kind": "dummy", "team": "foes", "control": "none", "pos": [212, 128], "facing": -1, "enabled": true},
+		{"id": "dummy", "kind": "dummy", "team": "foes", "control": "none", "pos": [212, 128], "facing": -1, "enabled": false},
 		{"id": "wick", "kind": "wick", "team": "cats", "control": "ai", "pos": [120, 150], "facing": 1, "enabled": false},
-		{"id": "fox", "kind": "fox", "team": "foes", "control": "ai", "pos": [276, 118], "facing": -1, "enabled": false}
+		{"id": "fox", "kind": "fox", "team": "foes", "control": "ai", "pos": [276, 118], "facing": -1, "enabled": true}
 	]
 }

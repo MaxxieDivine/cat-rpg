@@ -3,21 +3,18 @@
 ## Status and handoff (read this first)
 
 - **Part A: done** (PR #32, merged and deployed, merge commit `85fc310`). The sandbox, fighter basics, Fern's move / swipe / dodge and the moss dummy. How it is built is in CLAUDE.md, "Combat sandbox".
-- **Part B: next.** The fox AI. Start here.
-- Parts C, D, E: not started.
+- **Part B: done.** The fox: `scripts/core/fighter_ai.gd` (its state machine), flee / back-off endings in `combat.gd` and `fighter.gd`, the end panel in `combat_sandbox.gd`, fox art (a recolour of Fern's sheets). How it is built is in CLAUDE.md, "Combat sandbox".
+- **Part C: next.** Wick's ally AI. Start here.
+- Parts D, E: not started.
 
-### Notes for Part B (from building Part A)
-- **Where things live:** core `scripts/core/fighter.gd` (one fighter, `STATS` = every number) and `scripts/core/combat.gd` (the fight: `step(dt, move)` -> events). Screen `scripts/view/combat_sandbox.gd`, drawing `scripts/view/fighter_view.gd`. Data `data/combat.json` (defaults, kinds, roster), arena `data/combat_arena.json`. Tests `tests/test_combat.gd` (headless) and `tests/combat_smoke.gd` (real app).
-- **Hooks already in place for the AI:** fighters have `control` ("player" / "ai" / "none"), `ai_state` (the debug label already shows it for AI fighters, "IDLE" for now) and `last_hit_by` (set by `take_hit()`, for B1's target choice). AI fighters already get hitstun when hit. The fox is in the roster (`enabled: false`, team `foes`) with its own numbers in `kinds.fox` (160 health, slower, a bigger hurtbox). It is drawn as an orange placeholder block (`art: "box"`).
-- **What Part B needs to add:**
-  - An AI step for `control == "ai"`. Right now `combat.gd step()` gives AI fighters a zero move.
-  - The bite as an attack. It can reuse the windup / active / recover swipe states with the fox's numbers: `windup_s` is the tell, `recover_s` the opening.
-  - "Fox at low health flees" and "Fern at 0 backs off". Fern at 0 already enters state `down`.
-  - The Again / Back end panel. Back already exists as `back_requested` -> `app.gd close_sandbox()`.
-  - Fox art, or a recolour; a cats.json `recolor` like the placeholder cats would be the quickest.
-- **AI randomness:** core randomness must come from a seeded RNG (CLAUDE.md foundation rules), never `randf()`.
-- **Actions:** `special_1`, `special_2` and `command_wick` are already registered in `game_input.gd` (unused until Parts D / E).
-- **Tuning lesson from Part A:** the meter curve (`weak_damage` 0.2, `meter_curve` 2) is what makes timed swipes out-damage mashing; `test_the_meter_makes_mashing_weak` guards it.
+### Notes for Part C (from building Part B)
+- **Where the AI lives:** `fighter_ai.gd` `think()` dispatches on the fighter's `brain` stat (`"fox"` now). Give Wick `"brain": "ally"` in `kinds.wick` and add `_ally()`; combat.gd already calls `think()` / `after_step()` for every `control == "ai"` fighter and moves it by the returned stick, like the player.
+- **Target choice already matters:** the fox's `pick_target()` prefers `last_hit_by` if that fighter is still in the fight, else the closest cat. Wick hitting it will pull it onto him with no extra work.
+- **The fox never flinches** (`hitstun_s` 0) so mashing can't cancel its bite. C3's optional "interrupt the wind-up" needs its own rule (e.g. an `interrupt_chance` stat rolled on `rng` when Wick hits during `windup`), not hitstun.
+- **Endings:** `combat._check_end()`: "lose" only when the *player* is down; Wick down must not end the fight. "win" = every AI foe (`foes()`: AI fighters on the other team from the player) fled / gone. Wick at 0 currently enters `down` and stands where he fell; C1's "retreats to the edge" can reuse `retreat_dir` (fighter.gd `down` already walks along it for `retreat_s`).
+- **Randomness:** `combat.rng` (seeded by combat.json `seed`, restarted by `reset()`); `test_the_same_fight_plays_the_same_from_a_reset` guards it.
+- **Fleeing fighters** ignore bounds and solids (`_flee_move`) and others' feet; `is_out()` (down / flee / gone) is what "not in the fight" means everywhere.
+- **Tuning:** a patient player (dodge at the end of the tell, one full swipe per opening) beats the fox in ~26 s without being bitten; standing still loses in ~20 s (`test_a_patient_player_wins_and_a_still_one_loses`).
 
 ---
 
@@ -70,7 +67,7 @@ One fighter setup that Fern, Wick and the fox all use, with different numbers:
 
 ---
 
-## Part B: The fox (opponent AI) (size M)
+## Part B: The fox (opponent AI) (size M) (done)
 
 ### B1. The AI loop
 A small state machine. Keep it this simple:

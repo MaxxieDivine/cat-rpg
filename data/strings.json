@@ -127,5 +127,9 @@
 	"combat.label_ai": "{name} {hp}/{max} {state}",
 	"combat.meter": "Attack",
 	"combat.health": "Health",
-	"combat.help": "J / Space swipe   K / Shift dodge   R reset   L labels   Esc back"
+	"combat.help": "J / Space swipe   K / Shift dodge   R reset   L labels   Esc back",
+	"combat.again": "Again",
+	"combat.win": "The fox runs off! You win.",
+	"combat.lose": "{name} backs off. The fox wins.",
+	"combat.retreat_line": "Too much... I have to back off."
 }

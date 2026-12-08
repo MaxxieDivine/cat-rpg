@@ -22,6 +22,12 @@ extends Control
 ## Over each fighter (labels on): its name and health, and an AI fighter's
 ## state. Hits pop the damage over the target (gold for a full-meter swipe,
 ## paper white for a weak one). Top left: Fern's health and attack meter.
+##
+## Part B, the end of a fight (combat.gd `outcome`): the fox flees off the
+## arena ("win"), or Fern backs off with a short line over her head
+## ("lose"). `END_PANEL_S` later the end panel shows: a title and Again
+## (reset; Enter / Space / pad South) and Back (scene select; Esc / pad
+## East / pad Back), 48-unit buttons in the middle of the safe area.
 
 signal back_requested
 
@@ -42,6 +48,8 @@ const ARENA_PATH := "res://data/combat_arena.json"
 const NUMBER_S := 0.7
 ## UI units it rises in that time.
 const NUMBER_RISE := 18.0
+## Seconds from the end of a fight to the end panel.
+const END_PANEL_S := 1.4
 
 var tuning: Dictionary = {}
 var palette: Dictionary = {}
@@ -73,6 +81,14 @@ var labels: Dictionary = {}
 var numbers: Array[Dictionary] = []
 var buttons: Dictionary = {}
 var help: Label
+## The end panel (Part B) and what's in it.
+var end_panel: Control
+var end_title: Label
+var end_buttons: Dictionary = {}
+## Fern's "I have to back off" line over her head after a loss.
+var say_label: Label
+## Seconds since the fight ended (-1 while it's on).
+var end_t := -1.0
 var _font: Font
 var _cam_center := Vector2.INF
 
@@ -158,6 +174,9 @@ func _ready() -> void:
 		if f.control != "player":
 			_button("fighter_" + str(f.id), "")
 	_button("back", GameStrings.text("combat.back"))
+	say_label = _label("Say", 14)
+	say_label.visible = false
+	_build_end_panel()
 	buttons["reset"].pressed.connect(reset)
 	buttons["labels"].pressed.connect(toggle_labels)
 	buttons["back"].pressed.connect(func() -> void: back_requested.emit())
@@ -172,6 +191,71 @@ func _ready() -> void:
 	sound.configure(tuning.get("audio", {}))
 	sound.play_music("day")
 	_sync_views(0.0)
+
+
+## The end panel: a dark box with the outcome and Again / Back. Hidden
+## until a fight has been over for END_PANEL_S.
+func _build_end_panel() -> void:
+	end_panel = Panel.new()
+	end_panel.name = "EndPanel"
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(str(palette.get("ink", "#1c1824")), 0.88)
+	box.border_color = Color(str(palette.get("ui", {}).get("paper_dark", "#bdb39c")))
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(4)
+	end_panel.add_theme_stylebox_override("panel", box)
+	end_panel.visible = false
+	add_child(end_panel)
+	end_title = _label("Title", 18)
+	remove_child(end_title)
+	end_panel.add_child(end_title)
+	for which in ["again", "back"]:
+		var b := Button.new()
+		b.name = "End_" + which
+		b.text = GameStrings.text("combat." + which)
+		b.focus_mode = Control.FOCUS_NONE
+		if _font != null:
+			b.add_theme_font_override("font", _font)
+		b.add_theme_font_size_override("font_size", 16)
+		end_panel.add_child(b)
+		end_buttons[which] = b
+	end_buttons["again"].pressed.connect(reset)
+	end_buttons["back"].pressed.connect(func() -> void: back_requested.emit())
+
+
+func _place_end_panel() -> void:
+	if metrics == null:
+		return
+	var safe: Rect2 = metrics.safe_rect
+	var tall := float(tuning.get("touch", {}).get("min_target", 48))
+	var bw := maxf(tall * 2.2, 100.0)
+	var gap := 16.0
+	end_title.reset_size()
+	var w := maxf(end_title.size.x + 32.0, bw * 2.0 + gap + 32.0)
+	var h := 16.0 + end_title.size.y + 12.0 + tall + 16.0
+	end_panel.size = Vector2(w, h)
+	end_panel.position = metrics.snap(safe.get_center() - end_panel.size / 2.0)
+	end_title.position = Vector2(roundf((w - end_title.size.x) / 2.0), 16.0)
+	var y := 16.0 + end_title.size.y + 12.0
+	var x := roundf((w - bw * 2.0 - gap) / 2.0)
+	for which in ["again", "back"]:
+		var b: Button = end_buttons[which]
+		b.size = Vector2(bw, tall)
+		b.position = Vector2(x, y)
+		x += bw + gap
+
+
+## Shows the end panel for the fight's outcome.
+func show_end_panel() -> void:
+	end_title.text = GameStrings.text("combat.win" if combat.outcome == "win" else "combat.lose", {"name": display_name("fern")})
+	end_panel.visible = true
+	touch.reset()
+	touch.visible = false
+	_place_end_panel()
+
+
+func end_panel_open() -> bool:
+	return end_panel != null and end_panel.visible
 
 
 func _label(n: String, size: int) -> Label:
@@ -224,6 +308,10 @@ static func display_name(id: String) -> String:
 ## Everyone back to full health at their starting spots.
 func reset() -> void:
 	combat.reset()
+	end_t = -1.0
+	end_panel.visible = false
+	say_label.visible = false
+	touch.visible = last_input == "touch" or (last_input == "" and ScreenMetrics.is_touch())
 	for n in numbers:
 		n["label"].queue_free()
 	numbers.clear()
@@ -260,6 +348,7 @@ func layout(m) -> void:
 	view.scale = Vector2(view_scale, view_scale) / m.px_per_unit
 	touch.layout(m)
 	_place_buttons()
+	_place_end_panel()
 	_cam_center = Vector2.INF
 	_update_camera(0.0)
 	_sync_views(0.0)
@@ -310,6 +399,10 @@ func _process(dt: float) -> void:
 		_set_last_input("touch")
 	var events: Array[Dictionary] = combat.step(dt, move)
 	_handle(events)
+	if end_t >= 0.0:
+		end_t += dt
+		if end_t >= END_PANEL_S and not end_panel.visible:
+			show_end_panel()
 	_update_camera(dt)
 	_sync_views(dt)
 	_step_numbers(dt)
@@ -335,6 +428,14 @@ func _handle(events: Array[Dictionary]) -> void:
 			"hit":
 				sound.play("drop", 0.0 if ev.get("full", false) else -5.0)
 				_pop_number(ev)
+			"flee":
+				sound.play("rustle")
+			"end":
+				end_t = 0.0
+				sound.play("confirm" if ev["outcome"] == "win" else "cancel")
+				if ev["outcome"] == "lose":
+					say_label.text = GameStrings.text("combat.retreat_line")
+					say_label.visible = true
 
 
 ## A damage number over the target, rising and fading.
@@ -374,6 +475,7 @@ func _update_camera(dt: float) -> void:
 	var vs := Vector2(view_size)
 	var p = combat.player()
 	var target: Vector2 = p.pos if p != null else arena.size / 2.0
+	target = target.clamp(arena.bounds.position, arena.bounds.end)
 	var rate := float(tuning.get("view", {}).get("camera_follow", 8))
 	if _cam_center == Vector2.INF or dt <= 0.0:
 		_cam_center = target
@@ -415,7 +517,7 @@ func _place_labels() -> void:
 	for id: String in labels:
 		var l: Label = labels[id]
 		var f = combat.fighter(id)
-		l.visible = labels_on and combat.is_enabled(id) and metrics != null
+		l.visible = labels_on and combat.is_enabled(id) and metrics != null and not f.gone
 		if not l.visible:
 			continue
 		var key := "combat.label_ai" if f.control == "ai" else "combat.label"
@@ -430,6 +532,21 @@ func _place_labels() -> void:
 					r.position.y = o.position.y - r.size.y
 		placed.append(r)
 		l.position = metrics.snap(r.position)
+	_place_say(placed)
+
+
+## Fern's line after a loss, over her head (above her label if it shows).
+func _place_say(placed: Array[Rect2]) -> void:
+	var p = combat.player()
+	if not say_label.visible or p == null or metrics == null:
+		return
+	say_label.reset_size()
+	var at := world_to_ui(p.pos - Vector2(0, 30)) - Vector2(say_label.size.x / 2.0, say_label.size.y)
+	var r := Rect2(at, say_label.size)
+	for o in placed:
+		if o.intersects(r):
+			r.position.y = o.position.y - r.size.y
+	say_label.position = metrics.snap(r.position)
 
 
 ## Top left: Fern's health and her attack meter.
@@ -475,6 +592,15 @@ func _set_last_input(kind: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if paused or held:
 		return
+	if end_panel_open() and not event.is_echo():
+		if event.is_action_pressed("ui_accept") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A):
+			reset()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_BACK]:
+			get_viewport().set_input_as_handled()
+			back_requested.emit()
+			return
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event.is_pressed() and not event.is_echo():
 			_set_last_input("keys")
@@ -502,5 +628,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func stats() -> Dictionary:
 	var out := {}
 	for f in combat.fighters():
-		out[f.id] = {"hp": f.health, "state": f.state, "ai": f.ai_state, "meter": snappedf(f.meter, 0.01), "pos": [f.pos.x, f.pos.y]}
+		out[f.id] = {"hp": f.health, "state": f.state, "ai": f.ai_state, "meter": snappedf(f.meter, 0.01), "pos": [f.pos.x, f.pos.y], "gone": f.gone}
+	out["outcome"] = combat.outcome
+	out["end_panel"] = end_panel_open()
 	return out
