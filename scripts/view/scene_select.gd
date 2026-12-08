@@ -7,6 +7,8 @@ extends Control
 ## is on, and calls game.jump_to() with the pick.
 
 signal picked(id: String)
+## A test screen (scene_select.json "screens": the combat sandbox).
+signal picked_screen(id: String)
 signal closed
 
 const ScenePresets := preload("res://scripts/core/scene_presets.gd")
@@ -54,6 +56,12 @@ func _ready() -> void:
 		b.name = "Preset_" + id
 		b.pressed.connect(func() -> void: _pick(id))
 		buttons.append(b)
+	for sc: Dictionary in presets.screens:
+		var sid := str(sc.get("id", ""))
+		var b := _button(str(sc.get("label", sid)))
+		b.name = "Screen_" + sid
+		b.pressed.connect(func() -> void: _pick_screen(sid))
+		buttons.append(b)
 	close_button = _button(GameStrings.text("scene_select.close"))
 	close_button.name = "Close"
 	close_button.pressed.connect(close)
@@ -96,6 +104,12 @@ func _pick(id: String) -> void:
 	is_open = false
 	visible = false
 	picked.emit(id)
+
+
+func _pick_screen(id: String) -> void:
+	is_open = false
+	visible = false
+	picked_screen.emit(id)
 
 
 func _unhandled_input(event: InputEvent) -> void:

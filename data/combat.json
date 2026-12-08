@@ -1,0 +1,49 @@
+{
+	"_note": "The combat sandbox (scripts/core/combat.gd, fighter.gd; screen scripts/view/combat_sandbox.gd; arena data/combat_arena.json). 'defaults' are every fighter's numbers (fighter.gd STATS lists them all), 'kinds' change them per kind, 'fighters' is the roster: id, kind, team (cats / foes: swipes only hurt the other team), control (player / ai / none), pos (feet, arena px), facing, enabled (in the fight at start; the sandbox's buttons switch them too). Each fighter's numbers are also exported on its node (Arena/Sorted/Fighter_<id>) for the remote Inspector. Seconds are _s, world pixels _px.",
+	"defaults": {
+		"max_health": 100,
+		"move_speed": 70,
+		"accel": 900,
+		"decel": 1200,
+		"footprint": [12, 5],
+		"hurtbox": [22, 12],
+		"swipe_damage": 10,
+		"weak_damage": 0.2,
+		"meter_curve": 2.0,
+		"swipe_reach": 12,
+		"swipe_radius": 10,
+		"windup_s": 0.08,
+		"active_s": 0.1,
+		"recover_s": 0.18,
+		"swipe_step_px": 3,
+		"meter_refill_s": 0.9,
+		"buffer_s": 0.2,
+		"dodge_px": 34,
+		"dodge_s": 0.28,
+		"iframes_from_s": 0.0,
+		"iframes_to_s": 0.2,
+		"dodge_cooldown_s": 0.45,
+		"dodge_height_px": 6,
+		"knockback_px": 8,
+		"knock_s": 0.12,
+		"hitstun_s": 0.22,
+		"invuln_s": 0.25,
+		"flash_s": 0.12,
+		"weight": 1.0,
+		"immortal": false,
+		"anchored": false,
+		"home_speed": 20
+	},
+	"kinds": {
+		"fern": {"art": "fern"},
+		"wick": {"art": "wick", "max_health": 80, "swipe_damage": 3, "meter_refill_s": 1.4},
+		"fox": {"art": "box", "max_health": 160, "move_speed": 60, "footprint": [18, 6], "hurtbox": [30, 14], "swipe_damage": 14, "swipe_reach": 16, "swipe_radius": 12, "windup_s": 0.5, "recover_s": 0.6, "weight": 1.6},
+		"dummy": {"art": "dummy", "max_health": 200, "move_speed": 0, "footprint": [14, 5], "hurtbox": [16, 16], "swipe_damage": 0, "swipe_reach": 0, "dodge_px": 0, "hitstun_s": 0, "invuln_s": 0.2, "immortal": true, "anchored": true, "weight": 1.5}
+	},
+	"fighters": [
+		{"id": "fern", "kind": "fern", "team": "cats", "control": "player", "pos": [150, 128], "facing": 1, "enabled": true},
+		{"id": "dummy", "kind": "dummy", "team": "foes", "control": "none", "pos": [212, 128], "facing": -1, "enabled": true},
+		{"id": "wick", "kind": "wick", "team": "cats", "control": "ai", "pos": [120, 150], "facing": 1, "enabled": false},
+		{"id": "fox", "kind": "fox", "team": "foes", "control": "ai", "pos": [276, 118], "facing": -1, "enabled": false}
+	]
+}

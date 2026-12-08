@@ -14,6 +14,13 @@ const ACTIONS := {
 	# pounces when a mouse is in range, else interacts).
 	"crouch": [KEY_C, KEY_CTRL],
 	"pounce": [KEY_SPACE, KEY_E],
+	# Combat (the combat sandbox): built on these actions, never on keys.
+	# special_1 / special_2 / command_wick come alive in Parts D / E.
+	"swipe": [KEY_J, KEY_SPACE, KEY_ENTER],
+	"dodge": [KEY_K, KEY_SHIFT],
+	"special_1": [KEY_U],
+	"special_2": [KEY_I],
+	"command_wick": [KEY_Q, KEY_TAB],
 }
 const PAD_BUTTONS := {
 	"move_left": [JOY_BUTTON_DPAD_LEFT],
@@ -24,6 +31,11 @@ const PAD_BUTTONS := {
 	"interact": [JOY_BUTTON_A],
 	"crouch": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER],
 	"pounce": [JOY_BUTTON_A],
+	"swipe": [JOY_BUTTON_X],
+	"dodge": [JOY_BUTTON_A],
+	"special_1": [JOY_BUTTON_Y],
+	"special_2": [JOY_BUTTON_B],
+	"command_wick": [JOY_BUTTON_RIGHT_SHOULDER],
 }
 const PAD_AXES := {
 	"move_left": [JOY_AXIS_LEFT_X, -1.0],
@@ -51,6 +63,15 @@ static func ensure_actions() -> void:
 			ja.axis = PAD_AXES[action][0]
 			ja.axis_value = PAD_AXES[action][1]
 			InputMap.action_add_event(action, ja)
+
+
+## Combat: {"move": Vector2 (length <= 1)}: the touch stick while a thumb is
+## on it, else keys / pad. Swipe / dodge are presses (actions or touch
+## signals), read by the combat sandbox.
+static func read_move(touch) -> Vector2:
+	if touch != null and touch.is_visible_in_tree() and touch.stick_vector != Vector2.ZERO:
+		return touch.stick_vector
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 
 ## Returns {"move": Vector2 (length <= 1), "run": bool, "crouch": bool}.
