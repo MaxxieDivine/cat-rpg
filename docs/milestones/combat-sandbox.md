@@ -1,0 +1,194 @@
+# Milestone: Combat sandbox (real-time with pause)
+
+## Status and handoff (read this first)
+
+- **Part A: done** (PR #32, merged and deployed, merge commit `85fc310`). The sandbox, fighter basics, Fern's move / swipe / dodge and the moss dummy. How it is built is in CLAUDE.md, "Combat sandbox".
+- **Part B: next.** The fox AI. Start here.
+- Parts C, D, E: not started.
+
+### Notes for Part B (from building Part A)
+- **Where things live:** core `scripts/core/fighter.gd` (one fighter, `STATS` = every number) and `scripts/core/combat.gd` (the fight: `step(dt, move)` -> events). Screen `scripts/view/combat_sandbox.gd`, drawing `scripts/view/fighter_view.gd`. Data `data/combat.json` (defaults, kinds, roster), arena `data/combat_arena.json`. Tests `tests/test_combat.gd` (headless) and `tests/combat_smoke.gd` (real app).
+- **Hooks already in place for the AI:** fighters have `control` ("player" / "ai" / "none"), `ai_state` (the debug label already shows it for AI fighters, "IDLE" for now) and `last_hit_by` (set by `take_hit()`, for B1's target choice). AI fighters already get hitstun when hit. The fox is in the roster (`enabled: false`, team `foes`) with its own numbers in `kinds.fox` (160 health, slower, a bigger hurtbox). It is drawn as an orange placeholder block (`art: "box"`).
+- **What Part B needs to add:**
+  - An AI step for `control == "ai"`. Right now `combat.gd step()` gives AI fighters a zero move.
+  - The bite as an attack. It can reuse the windup / active / recover swipe states with the fox's numbers: `windup_s` is the tell, `recover_s` the opening.
+  - "Fox at low health flees" and "Fern at 0 backs off". Fern at 0 already enters state `down`.
+  - The Again / Back end panel. Back already exists as `back_requested` -> `app.gd close_sandbox()`.
+  - Fox art, or a recolour; a cats.json `recolor` like the placeholder cats would be the quickest.
+- **AI randomness:** core randomness must come from a seeded RNG (CLAUDE.md foundation rules), never `randf()`.
+- **Actions:** `special_1`, `special_2` and `command_wick` are already registered in `game_input.gd` (unused until Parts D / E).
+- **Tuning lesson from Part A:** the meter curve (`weak_damage` 0.2, `meter_curve` 2) is what makes timed swipes out-damage mashing; `test_the_meter_makes_mashing_weak` guards it.
+
+---
+
+Goal: a standalone test scene where the only thing you can do is fight. Fern and Wick take on a fox in real time. Fern does most of the work. Wick fights on his own with weak basic swipes, and he only uses his specials when you order him to. Ordering him pauses or slows the fight so you can pick a move.
+
+Captured from a design talk on Dec 7, 2026.
+
+**This replaces the turn-based plan.** The "Combat decision: turn-based" section in `feature-ideas.md` and Phase 5 of the roadmap were written around turn-based fights. Once this sandbox proves the real-time version, those need rewriting. What carries over: body-language tells, no death (fights end by fleeing or giving up), mercy and scars, and fight rules kept separate from the visuals.
+
+**References:** Secret of Mana (attack meter that refills after each swing, ring menu that freezes time), FF7 Remake (allies fill their gauge slowly on their own and shine when you give orders; slow-time command menu; shoulder-button shortcut to an ally's menu), Guardians of the Galaxy (you only play the leader; teammates hold their own and you call their specials).
+
+**Not part of the story.** The sandbox is its own scene, reached from the scene select menu (A1 in `milestone-rescuing-wick.md`). Later it can grow into the Training Hollow from 4.3 (mentor sparring).
+
+**Controls are actions, not buttons.** Everything is built on these actions: `move`, `swipe`, `dodge`, `special_1`, `special_2`, `command_wick`. Map them to touch (joystick plus on-screen buttons, for phone testing) and keyboard from the start. A controller can come later for almost nothing. The target platform isn't decided yet, and this keeps it open.
+
+This is size **L**, so it's split into five parts. Finish and test each part before the next. Each part ends with something you can play.
+
+---
+
+## Part A: The sandbox and Fern's moves (size M) (done)
+
+### A1. The sandbox scene
+- A plain flat clearing with a few edge bushes or rocks so you can't walk off. Gray-box art is fine.
+- Opens from the scene select menu as **"Combat sandbox"**.
+- **Reset button** (and a key on PC, for example R): puts everyone back at full health in their starting spots.
+- **Spawn settings** as data: who's in the fight (Fern, Wick, fox) and where they start. Each fighter can be switched on or off, so you can test Fern alone.
+- **Debug label** over each fighter: health, and for AI fighters their current state (for example `FOLLOW`, `WINDUP`). A toggle hides it.
+
+### A2. Fighter basics (shared by everyone)
+One fighter setup that Fern, Wick and the fox all use, with different numbers:
+- Health, move speed, facing.
+- **Hitbox and hurtbox:** an attack only hurts during its active frames.
+- **Getting hit:** a short flash, a small knockback and a brief stun (hitstun). Nobody can be hit-locked forever (short invulnerability after a hit).
+- All numbers exported in the Inspector so they're quick to tune.
+
+### A3. Fern: move, swipe, dodge
+- **Move:** eight directions, same feel as the overworld cat.
+- **Swipe:** a short paw swipe in the facing direction. After each swipe, an **attack meter** refills (Secret of Mana style). Swiping before it's full still works but does less damage. This keeps mashing from paying off.
+- **Dodge:** a quick hop in the move direction with a few invulnerable frames, then a short cooldown. Reuse the pounce feel from hunting if it fits.
+
+### A4. Training dummy
+- A **moss dummy** that stands still, takes hits, shows numbers and never dies (it resets). Lets you tune swipe range and damage without anything fighting back.
+
+### Done when (Part A)
+- I can open the sandbox from scene select and reset it at any time.
+- Fern moves, swipes and dodges on both touch and keyboard.
+- Swiping before the meter refills does less damage, and I can see the meter.
+- Hits flash, knock back a little and show damage on the dummy.
+- I can turn fighters on and off and change numbers without touching code.
+
+---
+
+## Part B: The fox (opponent AI) (size M)
+
+### B1. The AI loop
+A small state machine. Keep it this simple:
+1. **Pick a target:** whoever hit it last, otherwise the closest cat.
+2. **Approach:** walk to striking range.
+3. **Wind-up:** a clear tell (crouch, tail flick, a short shake) that lasts long enough to react to. This is the body-language idea from the old plan.
+4. **Attack:** a lunge bite.
+5. **Recover:** a short opening where it's vulnerable, then back off a few steps.
+6. Repeat.
+
+### B2. Readable and fair
+- Wind-up length, attack range and recovery time are all exported values.
+- Dodging during the bite's active frames avoids it completely.
+- The fox doesn't attack again during its recovery, so there's always an opening.
+
+### B3. How the fight ends
+- **Fox at low health:** it **flees** off the edge. You win.
+- **Fern at 0 health:** she **backs off** (a short "you retreat" line). You lose. No death.
+- After either ending, a simple panel: **Again** (reset) or **Back** (scene select).
+
+### Done when (Part B)
+- The fox chases, winds up with a tell I can learn, bites, then leaves an opening.
+- I can win a 1v1 by dodging the bite and swiping during the opening.
+- Winning makes the fox flee; losing makes Fern retreat. Both end in the Again/Back panel.
+- The debug label shows the fox's state as it changes.
+
+---
+
+## Part C: Wick joins (ally AI) (size M)
+
+### C1. The AI loop
+Same kind of state machine as the fox, with different goals:
+1. **Follow:** stay a short distance from Fern when nothing's happening.
+2. **Engage:** go after the fox (Fern's target if she has one, otherwise the closest enemy).
+3. **Basic swipe:** on a cooldown. Very low damage. He's there to keep the fox busy.
+4. **Back off:** at low health he keeps his distance and stops attacking.
+5. **Down:** at 0 health he retreats to the edge of the clearing and sits out the fight. Not dead.
+
+### C2. Spacing
+- Wick picks a spot **around the fox, away from Fern**, so they aren't stacked on top of each other. Start with "opposite side of the fox from Fern."
+- He doesn't walk through Fern.
+
+### C3. Splitting the fox's attention
+- The fox's target choice (B1) now matters. Wick hitting it can pull its attention, which gives Fern openings.
+- Optional: Wick's swipe has a small chance to **interrupt** the fox's wind-up (exported value). Even his weak hits feel useful.
+
+### Done when (Part C)
+- Wick follows me when the fox is off, and joins in when the fight starts.
+- His swipes barely hurt, but the fox sometimes turns on him and gives me openings.
+- He doesn't stand on top of me.
+- At low health he backs off; at 0 he sits out, and the fight can still be won.
+
+---
+
+## Part D: Specials and the shared gauge (size M)
+
+### D1. The gauge
+- A **special gauge** in segments (start with 2, like FF7's ATB bars).
+- **Fern's hits fill it the most.** Wick's swipes fill a little. It fills a tiny bit over time too (tune or remove).
+- Open question: one shared gauge for both cats, or one each? Start with **one shared gauge**, so every special is a choice between using it yourself and giving it to Wick. Easy to split later.
+
+### D2. Fern's specials (2 to start)
+Placeholder moves, rename freely:
+- **Raking claws:** a flurry of swipes in front of you. High damage, you stand still while it plays.
+- **Pounce:** leap to the target and land a heavy hit. Reuses the hunting pounce.
+- Each costs one gauge segment. Cast from the `special_1` and `special_2` actions directly, with no menu.
+
+### D3. Hooks for the cut-in
+- Leave a hook to play a short cut-in before a special. The cut-in prototype in `feature-ideas.md` (Dec 7) can drop in here later. Keep it off or very short by default so fights stay fast.
+
+### Done when (Part D)
+- The gauge fills as I fight, mostly from my own hits.
+- I can spend a segment on either of Fern's specials, and they feel stronger than swiping.
+- I can't use a special without a full segment, and it's clear why.
+
+---
+
+## Part E: Commanding Wick (real-time with pause) (size M)
+
+### E1. The command menu
+- Pressing `command_wick` **pauses or slows** the fight (exported: full pause or slow-mo, and how slow). Start with a **full pause**.
+- A small menu over Wick with his 2 specials, greyed out if the gauge isn't full enough.
+- Pick a move → time resumes → Wick runs to the target and does it.
+- Cancel closes the menu with nothing spent.
+
+### E2. Wick's specials (2 to start)
+Picked to help Fern rather than to outshine her:
+- **Tackle:** charges the fox and knocks it back hard, interrupting whatever it was doing.
+- **Distract:** yowls and circles, pulling the fox's attention onto Wick for a few seconds.
+- Each costs one gauge segment.
+
+### E3. Quick command (optional)
+- A shortcut that orders Wick's last-used special without opening the menu (FF7's shoulder-button idea). Useful on keyboard and controller; skip on touch if there's no room.
+
+### E4. Wick only does specials when told
+- His AI never uses a special on its own. If you never press `command_wick`, he only does basic swipes.
+
+### Done when (Part E)
+- Opening the command menu pauses the fight, and I can pick one of Wick's specials.
+- Wick runs over and does it, and the gauge goes down.
+- Tackle interrupts the fox; Distract gives me a few safe seconds.
+- Ordering Wick at the right moment clearly makes the fight easier.
+- Works on touch and on keyboard.
+
+---
+
+## Open questions
+- **One shared gauge or one each?** Starting with shared (D1).
+- **Full pause or slow-mo** when commanding? Starting with full pause; slow-mo stays an option.
+- **Can you switch to playing as Wick** (FF7 style), or only give orders (Guardians style)? Leaving it out for now.
+- **Do stances survive?** The old attack/dodge/block triangle may be replaced by real-time dodging. Block could come back as a held button later.
+- **Mercy:** when the fox is about to flee, can you choose to let it go or chase it off? Hooks into reputation (6.1).
+- **Target platform:** touch, keyboard or controller. The action-based controls keep this open.
+
+## Later (not in this milestone)
+- Second enemy type and fights with 2+ enemies.
+- Bram as a third cat, and choosing who's in the patrol.
+- Cut-in animations for specials.
+- Moving fights out of the sandbox and into the map (old 5.4: visible enemies, start a fight on contact).
+- Fights against the rogue guards from the Wick rescue.
+- Rewriting Phase 5 of the roadmap and the combat section of `feature-ideas.md`.
