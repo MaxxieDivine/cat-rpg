@@ -136,6 +136,9 @@ var canopies: Array[Sprite2D] = []
 var materials: Dictionary = {}
 ## The part of the world on screen (set by game.gd every frame).
 var camera_rect := Rect2(0, 0, 480, 270)
+## False: Fern's sprite and her marks stay hidden (the combat sandbox draws
+## its own fighters, add_sorted()).
+var show_player := true
 
 var _forest: Node2D
 var _ground: Node2D
@@ -655,6 +658,16 @@ func sync(dt: float = 0.0) -> void:
 	if dt > 0.0:
 		_sync_life(dt)
 		_sync_sky(dt)
+	if not show_player:
+		player.visible = false
+		for marks: Dictionary in [rank_marks, patrol_marks]:
+			if marks.has(PLAYER_ID):
+				marks[PLAYER_ID].visible = false
+
+
+## Adds `node` to the y-sorted layer (with props, trunks and cats).
+func add_sorted(node: Node2D) -> void:
+	_sorted.add_child(node)
 
 
 ## Fern moving through tall grass or along a bush shakes it briefly.

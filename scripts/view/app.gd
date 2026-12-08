@@ -10,6 +10,9 @@ extends Control
 ## Scene select (dev tool, scene_select.gd): a button on the title screen
 ## (always), F1 or the "Scenes" debug button in the game (debug overlay on)
 ## open it; a pick starts the game if needed and jumps there (game.jump_to()).
+## Its test screens (the combat sandbox, combat_sandbox.gd) replace the
+## title or the game; the sandbox's Back brings the title back with scene
+## select open.
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
 const GameStrings := preload("res://scripts/core/game_strings.gd")
@@ -20,6 +23,7 @@ const RotateOverlay := preload("res://scripts/view/rotate_overlay.gd")
 const FullscreenButton := preload("res://scripts/view/fullscreen_button.gd")
 const VolumeButton := preload("res://scripts/view/volume_button.gd")
 const SceneSelect := preload("res://scripts/view/scene_select.gd")
+const CombatSandbox := preload("res://scripts/view/combat_sandbox.gd")
 const BUILD_PATH := "res://data/build.json"
 
 ## Inspector hooks for trying values (0 = use Settings): camera zoom 1..3
@@ -30,6 +34,8 @@ const BUILD_PATH := "res://data/build.json"
 var metrics := ScreenMetrics.new()
 var title: Control
 var game: Control
+## The combat sandbox, while it is open (instead of the title or the game).
+var sandbox: Control
 var rotate: Control
 var hud: Label
 var fullscreen_button: Control
@@ -78,10 +84,7 @@ func _ready() -> void:
 	letterbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(letterbox)
 
-	title = TitleScreen.new()
-	title.name = "Title"
-	title.start_requested.connect(start_game)
-	add_child(title)
+	_make_title()
 
 	rotate = RotateOverlay.new()
 	rotate.name = "Rotate"
@@ -132,9 +135,12 @@ func _ready() -> void:
 	scene_select = SceneSelect.new()
 	add_child(scene_select)
 	scene_select.picked.connect(_on_scene_picked)
+	scene_select.picked_screen.connect(open_screen)
 	scene_select.closed.connect(func() -> void:
 		if game != null:
 			game.held = false
+		if sandbox != null:
+			sandbox.held = false
 		_place_hud())
 	Player.area_changed.connect(func(_a: String, _s: String) -> void: _update_hud())
 	build_text = read_build_text()
@@ -155,9 +161,20 @@ func _ready() -> void:
 	relayout()
 
 
+func _make_title() -> void:
+	title = TitleScreen.new()
+	title.name = "Title"
+	title.start_requested.connect(start_game)
+	add_child(title)
+	move_child(title, 1)  # over the letterbox, under everything else
+
+
 func start_game() -> void:
 	if game != null:
 		return
+	_close_sandbox()
+	if title == null:
+		_make_title()
 	game = GameScreen.new()
 	game.name = "Game"
 	add_child(game)
@@ -176,6 +193,8 @@ func open_scene_select() -> void:
 		return
 	if game != null:
 		game.held = true
+	if sandbox != null:
+		sandbox.held = true
 	scene_select.open()
 	_place_hud()
 
@@ -187,6 +206,47 @@ func _on_scene_picked(id: String) -> void:
 	game.held = false
 	game.jump_to(id)
 	_place_hud()
+
+
+## Opens a scene select test screen: "combat_sandbox" replaces the title
+## or the game (which is dropped: the sandbox is no story point).
+func open_screen(id: String) -> void:
+	if id != "combat_sandbox":
+		push_warning("app: no screen '%s'" % id)
+		return
+	# A tap / click / key press: browsers allow fullscreen here.
+	ScreenMetrics.request_fullscreen()
+	_close_sandbox()
+	if game != null:
+		game.queue_free()
+		remove_child(game)
+		game = null
+	if title != null:
+		title.queue_free()
+		remove_child(title)
+		title = null
+	sandbox = CombatSandbox.new()
+	add_child(sandbox)
+	move_child(sandbox, 1)
+	sandbox.back_requested.connect(close_sandbox)
+	relayout()
+
+
+## The sandbox's Back: the title screen with scene select open.
+func close_sandbox() -> void:
+	if sandbox == null:
+		return
+	_close_sandbox()
+	_make_title()
+	relayout()
+	open_scene_select()
+
+
+func _close_sandbox() -> void:
+	if sandbox != null:
+		sandbox.queue_free()
+		remove_child(sandbox)
+		sandbox = null
 
 
 func relayout() -> void:
@@ -202,6 +262,9 @@ func relayout() -> void:
 	if game != null:
 		game.layout(metrics)
 		game.set_paused(portrait)
+	if sandbox != null:
+		sandbox.layout(metrics)
+		sandbox.set_paused(portrait)
 	scene_select.layout(metrics)
 	_place_hud()
 	_place_buttons()
@@ -327,7 +390,8 @@ func _update_hud() -> void:
 			"logic_ms": snappedf(logic_ms, 0.01),
 			"fullscreen_button": fullscreen_button.visible,
 			"fullscreen": ScreenMetrics.is_fullscreen(),
-			"screen": "game" if game != null else "title",
+			"screen": "game" if game != null else ("sandbox" if sandbox != null else "title"),
+			"combat": sandbox.stats() if sandbox != null else {},
 			"view_scale": game.view_scale if game != null else 0,
 			"touch_controls": game.touch.visible if game != null else false,
 			"player": [game.world.player_pos.x, game.world.player_pos.y] if game != null else [],
@@ -361,7 +425,7 @@ func _update_hud() -> void:
 
 
 func _place_hud() -> void:
-	hud.visible = game == null or Settings.debug_overlay
+	hud.visible = (game == null and sandbox == null) or Settings.debug_overlay
 	if metrics.ui_size == Vector2.ZERO:
 		return
 	var margin := 6.0
@@ -380,7 +444,7 @@ func _place_hud() -> void:
 		w = maxf(tall, room / debug_buttons.size() - 8.0)
 	# Always on the title screen (phones have no F1); in the game only F1 /
 	# the "Scenes" debug button, while the debug overlay is on.
-	scene_button.visible = game == null and not scene_select.is_open
+	scene_button.visible = game == null and sandbox == null and not scene_select.is_open
 	if scene_button.visible:
 		var inset := float(JsonData.load_dict("res://data/tuning.json").get("ui", {}).get("button_inset", 12))
 		scene_button.size = Vector2(maxf(tall * 2.5, scene_button.get_combined_minimum_size().x + 16.0), tall)

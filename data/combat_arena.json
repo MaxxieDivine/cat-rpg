@@ -1,0 +1,43 @@
+{
+	"id": "combat_arena",
+	"name": "Combat sandbox",
+	"_note": "The combat sandbox's clearing (scripts/view/combat_sandbox.gd, scripts/core/combat.gd): a flat patch of grass with bushes and rocks round the edge so nobody walks off, inside a tree line. Not an area (not in areas.json): only the sandbox loads it. Its ground is painted by tools/make_art.gd (GROUNDS). Fighters and their numbers are in data/combat.json.",
+	"size": [384, 224],
+	"edge_margin": 10,
+	"border": 72,
+	"background": "#67a752",
+	"ground_art": "ground.arena",
+	"forest_art": "forest.tile",
+	"ground_paint": {"seed": 5150, "patch_frequency": 0.012},
+	"grade": {"afternoon": "#ffeedd", "dusk": "#c89a90", "night": "#4a5288"},
+	"player": {"start": [150, 118], "footprint": [12, 5]},
+	"spawns": {},
+	"exits": [],
+	"npcs": [],
+	"path": {"width": 10, "lines": []},
+	"prop_types": {
+		"bush_round": {"art": "prop.bush_round", "footprint": [19, 5], "shadow": "shadow.m", "sway": "bush", "rustle": true},
+		"bush_wide": {"art": "prop.bush_wide", "footprint": [26, 5], "shadow": "shadow.m", "sway": "bush", "rustle": true},
+		"bush_small": {"art": "prop.bush_small", "footprint": [11, 4], "shadow": "shadow.s", "sway": "bush", "rustle": true},
+		"rock_big": {"art": "prop.rock_big", "footprint": [14, 4], "shadow": "shadow.s"},
+		"rock_small": {"art": "prop.rock_small", "footprint": [7, 3], "shadow": "shadow.s"},
+		"tree_a": {"art": "prop.trunk", "canopy": "prop.canopy_a", "canopy_offset": [0, -22], "footprint": [8, 4], "shadow": "shadow.xl", "sway": "canopy"},
+		"tree_b": {"art": "prop.trunk", "canopy": "prop.canopy_b", "canopy_offset": [0, -20], "footprint": [8, 4], "shadow": "shadow.l", "sway": "canopy"}
+	},
+	"props": [
+		{"type": "bush_wide", "pos": [40, 50]},
+		{"type": "rock_big", "pos": [22, 120]},
+		{"type": "bush_round", "pos": [30, 196]},
+		{"type": "bush_small", "pos": [120, 210], "flip": true},
+		{"type": "rock_small", "pos": [212, 214]},
+		{"type": "bush_wide", "pos": [300, 206]},
+		{"type": "bush_round", "pos": [362, 150]},
+		{"type": "rock_big", "pos": [360, 82]},
+		{"type": "bush_small", "pos": [330, 44]},
+		{"type": "rock_small", "pos": [190, 46]},
+		{"type": "bush_round", "pos": [258, 50], "flip": true},
+		{"type": "bush_small", "pos": [110, 40]}
+	],
+	"tree_line": {"seed": 515, "spacing": 30, "jitter": 7, "types": ["tree_a", "tree_b"], "top_y": 12, "bottom_y": 255, "left_x": -18, "right_x": 402, "gaps": []},
+	"decor": {"seed": 51501, "items": {"decor.tuft": 40}}
+}

@@ -12,11 +12,17 @@ extends Control
 ## of the paw toggles `crouch_on`; a Pounce button above the paw is dimmed
 ## until `can_pounce`. While Fern carries prey (`carrying`) that slot is an
 ## Eat button instead (shown in every area).
+##
+## Combat (`mode` "combat", the combat sandbox): the paw button swipes
+## (claw marks on it; lit while the attack meter is full, `ready_swipe`) and
+## a Dodge button sits left of it (dimmed while it cools down,
+## `ready_dodge`). No hunting buttons.
 
 signal interact_pressed
 signal pounce_pressed
 signal eat_pressed
 signal crouch_toggled(on: bool)
+signal dodge_pressed
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
 const GameStrings := preload("res://scripts/core/game_strings.gd")
@@ -67,6 +73,24 @@ var carrying := false:
 	set(v):
 		if v != carrying:
 			carrying = v
+			queue_redraw()
+## "explore" (the game) or "combat" (the sandbox: swipe + dodge).
+var mode := "explore":
+	set(v):
+		if v != mode:
+			mode = v
+			queue_redraw()
+## Combat: the attack meter is full (the paw / swipe button lights up).
+var ready_swipe := true:
+	set(v):
+		if v != ready_swipe:
+			ready_swipe = v
+			queue_redraw()
+## Combat: a dodge is ready (not cooling down).
+var ready_dodge := true:
+	set(v):
+		if v != ready_dodge:
+			ready_dodge = v
 			queue_redraw()
 var crouch_center := Vector2.ZERO
 var pounce_center := Vector2.ZERO
@@ -173,6 +197,8 @@ func _input(event: InputEvent) -> void:
 						pounce_pressed.emit()
 					"eat":
 						eat_pressed.emit()
+					"dodge":
+						dodge_pressed.emit()
 				queue_redraw()
 			elif _button_finger == -1 and _hits_button(p):
 				_button_finger = event.index
@@ -209,6 +235,8 @@ func _local(p: Vector2) -> Vector2:
 func _extra_at(p: Vector2) -> String:
 	if _hits_button_core(p):
 		return ""
+	if mode == "combat":
+		return "dodge" if p.distance_to(crouch_center) <= crouch_radius + 8.0 else ""
 	if hunt_buttons and p.distance_to(crouch_center) <= crouch_radius + 8.0:
 		return "crouch"
 	if p.distance_to(pounce_center) <= pounce_radius + 8.0:
@@ -256,6 +284,9 @@ func _draw() -> void:
 	draw_circle(stick_knob, knob_radius, Color(1, 1, 1, 0.55 if _stick_finger != -1 else 0.4))
 	# Interact button with a paw print
 	var pressed := _button_finger != -1
+	if mode == "combat":
+		_draw_combat(pressed)
+		return
 	var fill := Color(1, 0.86, 0.45, 0.85) if highlight else Color(1, 1, 1, 0.3)
 	if pressed:
 		fill = fill.darkened(0.25)
@@ -273,6 +304,21 @@ func _draw() -> void:
 		_draw_button(pounce_center, pounce_radius, GameStrings.text("ui.eat"), true, _held.values().has("eat"), false)
 	elif pounce_shown():
 		_draw_button(pounce_center, pounce_radius, GameStrings.text("ui.pounce"), can_pounce, _held.values().has("pounce"), false, not can_pounce)
+
+
+## Combat: the swipe button (claw marks) and Dodge beside it.
+func _draw_combat(pressed: bool) -> void:
+	var fill := Color(1, 0.86, 0.45, 0.85) if ready_swipe else Color(1, 1, 1, 0.3)
+	if pressed:
+		fill = fill.darkened(0.25)
+	draw_circle(button_center, button_radius, fill)
+	draw_arc(button_center, button_radius, 0, TAU, 48, Color(1, 1, 1, 0.6), 2.0, true)
+	var ink := Color(0.11, 0.094, 0.141, 0.85 if ready_swipe else 0.55)
+	var s := button_radius / 38.0
+	for i in 3:
+		var dx := (i - 1) * 9.0 * s
+		draw_line(button_center + Vector2(dx - 7.0 * s, 13.0 * s), button_center + Vector2(dx + 7.0 * s, -13.0 * s), ink, 4.0 * s, true)
+	_draw_button(crouch_center, crouch_radius, GameStrings.text("combat.dodge"), ready_dodge, _held.values().has("dodge"), false, not ready_dodge)
 
 
 ## A round labelled button: lit (warm yellow) when on / usable, dimmed

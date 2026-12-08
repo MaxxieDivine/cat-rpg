@@ -14,6 +14,9 @@ const JsonData := preload("res://scripts/core/json_data.gd")
 const PATH := "res://data/scene_select.json"
 
 var presets: Array[Dictionary] = []
+## Test screens that aren't story points ({"id", "label"}): app.gd opens
+## them instead of starting a game (the combat sandbox).
+var screens: Array[Dictionary] = []
 
 
 func _init(data: Dictionary = {}) -> void:
@@ -21,6 +24,8 @@ func _init(data: Dictionary = {}) -> void:
 		data = JsonData.load_dict(PATH)
 	for p: Dictionary in data.get("presets", []):
 		presets.append(p)
+	for sc: Dictionary in data.get("screens", []):
+		screens.append(sc)
 
 
 func ids() -> Array[String]:

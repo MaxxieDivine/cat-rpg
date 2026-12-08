@@ -103,6 +103,7 @@ const GROUNDS := {
 	"ground_hunting": "res://data/hunting_grounds.json",
 	"ground_hunting_2": "res://data/hunting_grounds_2.json",
 	"ground_rogue_camp": "res://data/rogue_camp.json",
+	"ground_arena": "res://data/combat_arena.json",
 }
 
 const SPRITES := {

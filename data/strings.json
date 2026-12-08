@@ -117,5 +117,15 @@
 	"scene_select.title": "Scene select",
 	"scene_select.button": "Scene select",
 	"scene_select.close": "Close",
-	"debug.scenes": "Scenes"
+	"debug.scenes": "Scenes",
+	"scene_select.combat_sandbox": "Combat sandbox",
+	"combat.dodge": "Dodge",
+	"combat.reset": "Reset",
+	"combat.labels": "Labels",
+	"combat.back": "Back",
+	"combat.label": "{name} {hp}/{max}",
+	"combat.label_ai": "{name} {hp}/{max} {state}",
+	"combat.meter": "Attack",
+	"combat.health": "Health",
+	"combat.help": "J / Space swipe   K / Shift dodge   R reset   L labels   Esc back"
 }
