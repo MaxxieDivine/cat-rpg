@@ -5,8 +5,10 @@ extends RefCounted
 ##
 ## States: "idle" / "move", "windup" -> "active" -> "recover" (a swipe; it
 ## only hurts during "active"), "dodge" (a hop with invulnerable frames),
-## "hitstun" (hit: no control), "down" (0 health; not dead: Part B makes
-## Fern back off and the fox flee).
+## "hitstun" (hit: no control), "down" (0 health; not dead: the player
+## backs off along `retreat_dir` for `retreat_s`, then lies low), "flee" (an
+## AI fighter at `flee_below` of its health: it runs off the arena's edge,
+## can't be hit, and is `gone` once out of sight; Part B).
 ##
 ## The attack meter (Secret of Mana): empty after every swipe, full again
 ## after `meter_refill_s`. A swipe before it's full still lands, for less
@@ -49,6 +51,19 @@ const STATS := {
 	"immortal": false,
 	"anchored": false,
 	"home_speed": 20.0,
+	# Part B, the AI (scripts/core/fighter_ai.gd). "brain": "" = none, "fox".
+	"brain": "",
+	"strike_range": 30.0,
+	"aim_lock_s": 0.2,
+	"lunge_px": 0.0,
+	"backoff_px": 0.0,
+	"backoff_speed": 50.0,
+	"rest_min_s": 0.2,
+	"rest_max_s": 0.6,
+	"flee_below": 0.0,
+	"flee_speed": 110.0,
+	"retreat_s": 1.0,
+	"retreat_speed": 24.0,
 }
 
 var id := ""
@@ -94,6 +109,16 @@ var buffer_t := 0.0
 var ai_state := ""
 ## The last fighter that hit this one (the fox's target choice, Part B).
 var last_hit_by := ""
+## The AI's target (a fighter id, "" = none) and its clock (fighter_ai.gd).
+var target := ""
+var ai_t := 0.0
+## How long the AI waits before its next approach (rolled from the fight's
+## seeded RNG).
+var ai_wait := 0.0
+## Where a down player backs off to / a fleeing fighter runs (unit vector).
+var retreat_dir := Vector2.ZERO
+## A fleeing fighter that ran off the arena: out of the fight.
+var gone := false
 
 
 func _init(spec: Dictionary = {}, kind_stats: Dictionary = {}) -> void:
@@ -131,6 +156,11 @@ func reset() -> void:
 	buffered = ""
 	buffer_t = 0.0
 	last_hit_by = ""
+	target = ""
+	ai_t = 0.0
+	ai_wait = 0.0
+	retreat_dir = Vector2.ZERO
+	gone = false
 	if control == "ai":
 		ai_state = "IDLE"
 
@@ -170,6 +200,17 @@ func is_down() -> bool:
 	return state == "down"
 
 
+## Down, fleeing or gone: out of the fight (no hits, not a target).
+func is_out() -> bool:
+	return state == "down" or state == "flee" or gone
+
+
+## At or under its flee threshold (`flee_below` of its health; 0 = never).
+func should_flee() -> bool:
+	var below := fstat("flee_below")
+	return below > 0.0 and float(health) <= float(max_health()) * below
+
+
 ## Can take a new order (swipe or dodge) now.
 func can_act() -> bool:
 	return state in ["idle", "move"]
@@ -198,7 +239,7 @@ func meter_full() -> bool:
 
 ## Starts a swipe if free, else remembers it for `buffer_s`. True if it began.
 func swipe() -> bool:
-	if is_down() or state == "hitstun" or not _can_attack():
+	if is_out() or state == "hitstun" or not _can_attack():
 		return false
 	if not can_act():
 		buffered = "swipe"
@@ -214,7 +255,7 @@ func swipe() -> bool:
 ## Hops along `dir` (or back, away from `aim`, if it is zero). Works from a
 ## swipe's recovery too. True if it began.
 func dodge(dir: Vector2) -> bool:
-	if is_down() or state == "hitstun" or fstat("dodge_px") <= 0.0:
+	if is_out() or state == "hitstun" or fstat("dodge_px") <= 0.0:
 		return false
 	if not (can_act() or state == "recover"):
 		# Mid-swipe or mid-hop: try again as soon as it's over.
@@ -244,7 +285,7 @@ func hop() -> float:
 ## invulnerable (no hit). An immortal fighter (the dummy) is back to full
 ## when it would reach 0.
 func take_hit(damage: int, dir: Vector2, by: String) -> bool:
-	if invulnerable() or is_down():
+	if invulnerable() or is_out():
 		return false
 	health -= damage
 	last_hit_by = by
@@ -260,11 +301,28 @@ func take_hit(damage: int, dir: Vector2, by: String) -> bool:
 			health = max_health()
 		else:
 			health = 0
-			_enter("down")
+			if should_flee():
+				flee(dir)
+			else:
+				_enter("down")
 			return true
+	if should_flee():
+		flee(dir)
+		return true
 	if fstat("hitstun_s") > 0.0 and control != "none":
 		_enter("hitstun")
 	return true
+
+
+## Runs: out of the fight, off the arena (combat.gd picks the way and
+## drops the edges for it). `away` = the hit that did it.
+func flee(away: Vector2) -> void:
+	retreat_dir = away.normalized() if away.length() > 0.01 else Vector2(-facing, 0)
+	buffered = ""
+	vel = Vector2.ZERO
+	if control == "ai":
+		ai_state = "FLEE"
+	_enter("flee")
 
 
 ## Moves the clocks on by `dt`; `move` is the wanted direction (length <= 1).
@@ -284,6 +342,13 @@ func step(dt: float, move: Vector2, events: Array[Dictionary]) -> Vector2:
 			buffered = ""
 	if move.length() > 1.0:
 		move = move.normalized()
+	if state == "active" and fstat("lunge_px") > 0.0:
+		# The bite: a lunge along `aim` over the active frames.
+		var lunge := aim * fstat("lunge_px") / maxf(0.01, fstat("active_s"))
+		if state_t >= fstat("active_s"):
+			_enter("recover")
+			return _knock(dt)
+		return lunge + _knock(dt)
 
 	var want := Vector2.ZERO
 	match state:
@@ -317,7 +382,14 @@ func step(dt: float, move: Vector2, events: Array[Dictionary]) -> Vector2:
 			if state_t >= fstat("hitstun_s"):
 				_enter("idle")
 		"down":
-			pass
+			# Backs off a few steps (the player), then lies low.
+			if retreat_dir != Vector2.ZERO and state_t < fstat("retreat_s"):
+				return retreat_dir * fstat("retreat_speed") + _knock(dt)
+			return _knock(dt)
+		"flee":
+			if absf(retreat_dir.x) > 0.01:
+				facing = 1 if retreat_dir.x > 0.0 else -1
+			return retreat_dir * fstat("flee_speed")
 	var rate := fstat("accel") if want.length() > 0.0 else fstat("decel")
 	vel = vel.move_toward(want, rate * dt)
 	var out := vel

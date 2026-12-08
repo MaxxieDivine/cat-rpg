@@ -1,6 +1,7 @@
 extends "res://tests/test_base.gd"
 ## The combat sandbox's core (Part A): scripts/core/combat.gd and fighter.gd,
-## headless. Numbers come from data/combat.json.
+## headless. Numbers come from data/combat.json. Part A's tests fight the
+## dummy (the fox out); the fox's AI (Part B) is tests/test_fox.gd.
 
 const Combat := preload("res://scripts/core/combat.gd")
 const Fighter := preload("res://scripts/core/fighter.gd")
@@ -14,8 +15,14 @@ func _arena():
 	return World.new(JsonData.load_dict("res://data/combat_arena.json"), JsonData.load_dict("res://data/tuning.json"))
 
 
+## Part A's setup: Fern and the dummy, the fox out (it fights back now).
 func _combat():
-	return Combat.new({}, _arena())
+	var c = Combat.new({}, _arena())
+	c.enabled["dummy"] = true
+	c.enabled["fox"] = false
+	c.enabled["wick"] = false
+	c.reset()
+	return c
 
 
 func _run(c, seconds: float, move: Vector2 = Vector2.ZERO) -> Array[Dictionary]:
@@ -39,12 +46,13 @@ func _face_dummy(c) -> void:
 
 
 func test_roster_and_switching_fighters() -> void:
-	var c = _combat()
+	var c = Combat.new({}, _arena())
 	var data := JsonData.load_dict(Combat.PATH)
 	check_eq(c.roster.size(), data["fighters"].size(), "every roster entry is a fighter")
 	for spec: Dictionary in data["fighters"]:
 		check_eq(c.is_enabled(spec["id"]), bool(spec.get("enabled", true)), "%s starts as the data says" % spec["id"])
 	check_eq(c.player().id, "fern", "Fern is the player's fighter")
+	c.set_enabled("dummy", true)
 	check(c.fighters().any(func(f) -> bool: return f.id == "dummy"), "the dummy is in")
 	c.set_enabled("dummy", false)
 	check(not c.is_enabled("dummy"), "switched out")
@@ -176,6 +184,9 @@ func test_hits_flash_knock_back_and_stun() -> void:
 	c.set_enabled("dummy", false)
 	var fern = c.player()
 	var fox = c.fighter("fox")
+	# Basics only: no brain, and stunned by hits (the real fox has neither).
+	fox.stats["brain"] = ""
+	fox.stats["hitstun_s"] = 0.22
 	fern.pos = fox.pos - Vector2(20, 0)
 	fern.aim = Vector2.RIGHT
 	var x0: float = fox.pos.x

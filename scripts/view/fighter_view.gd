@@ -6,9 +6,17 @@ extends Node2D
 ## lifted off its shadow), claw marks during a swipe's active frames, a
 ## white flash when hit, a see-through body while a dodge can't be hit, and
 ## the attack meter under the player's feet while it refills.
-## Art: a cats.json cat (Fern, Wick), "dummy" (the moss dummy, drawn here
-## from the palette: gray-box art) or "box" (a placeholder block, the fox
-## until Part B gives it art).
+## Art: a cats.json cat (Fern, Wick, the fox: a placeholder recolour of
+## Fern's sheets), "dummy" (the moss dummy, drawn here from the palette:
+## gray-box art) or "box" (a placeholder block).
+##
+## The fox (Part B): its wind-up is the tell, low in the crouch of its
+## stretch sheet, and for the last `aim_lock_s` (when the bite's aim is set)
+## it shakes a whole pixel side to side; the bite is the stretched run frame
+## with the claw marks as teeth; the recovery stands flat-footed; backing
+## off walks backwards facing its target; fleeing runs. A downed player
+## walks backwards while she backs off, then lies low. A fleeing fighter
+## that is `gone` is hidden.
 ##
 ## Inspector: every number in fighter.gd STATS shows under "Fighter stats"
 ## (remote Inspector: Game > ... > Sorted > Fighter_<id>); changing one
@@ -61,17 +69,24 @@ func sync(dt: float) -> void:
 	var f = fighter
 	position = f.pos.round()
 	var lift := roundf(f.hop() * f.fstat("dodge_height_px"))
-	body.position = Vector2(0, -lift)
+	body.position = Vector2(shake(), -lift)
+	visible = not f.gone
 	var flash: bool = f.flash_t > 0.0
 	body.modulate = Color(3.0, 3.0, 3.0) if flash else Color(1, 1, 1, 0.55 if f.state == "dodge" and f.invulnerable() else 1.0)
-	_dist += f.vel.length() * dt
+	_dist += (f.vel.length() if f.state not in ["down", "flee"] else _speed(f)) * dt
 	if cat != null:
 		cat.flip_h = f.facing < 0
 		match f.state:
 			"dodge":
 				cat.hold("run", 2)
 			"windup":
-				cat.hold("run", 0)
+				if f.fstat("lunge_px") > 0.0 and cat.has_anim("stretch"):
+					# The bite's tell: crouched low, ready to spring.
+					cat.hold("stretch", 2)
+				else:
+					cat.hold("run", 0)
+			"flee":
+				cat.show_stride("run", _dist)
 			"active":
 				cat.hold("run", 2)
 			"recover":
@@ -79,7 +94,12 @@ func sync(dt: float) -> void:
 			"hitstun":
 				cat.hold("idle", 0)
 			"down":
-				cat.hold("stretch" if cat.has_anim("stretch") else cat.rest, 2)
+				if _speed(f) > 0.0:
+					# Backing off: walking backwards, still facing the foe.
+					cat.flip_h = f.retreat_dir.x > 0.0
+					cat.show_stride("walk", _dist)
+				else:
+					cat.hold("stretch" if cat.has_anim("stretch") else cat.rest, 2)
 			_:
 				if f.vel.length() >= 4.0:
 					cat.show_stride("walk", _dist)
@@ -89,6 +109,27 @@ func sync(dt: float) -> void:
 	else:
 		body.queue_redraw()
 	fx.queue_redraw()
+
+
+## How fast a fighter that combat.gd moves without `vel` (backing off,
+## fleeing) is going, for its stride.
+static func _speed(f) -> float:
+	if f.state == "flee":
+		return f.fstat("flee_speed")
+	if f.state == "down" and f.retreat_dir != Vector2.ZERO and f.state_t < f.fstat("retreat_s"):
+		return f.fstat("retreat_speed")
+	return 0.0
+
+
+## The tell's shake: a whole pixel side to side (every 0.05 s) for the last
+## `aim_lock_s` of a bite's wind-up; 0 otherwise.
+func shake() -> float:
+	var f = fighter
+	if f == null or f.state != "windup" or f.fstat("lunge_px") <= 0.0:
+		return 0.0
+	if f.state_t < f.fstat("windup_s") - f.fstat("aim_lock_s"):
+		return 0.0
+	return 1.0 if int(f.state_t / 0.05) % 2 == 0 else -1.0
 
 
 func _color(key: String, i: int = -1, fallback: String = "#ff00ff") -> Color:

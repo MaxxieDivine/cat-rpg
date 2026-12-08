@@ -50,7 +50,7 @@ All of these are synthesised by `tools/make_audio.gd` for this project (no sampl
 
 ## Art
 
-- `art/cats/*.png` (Fern = Cat-1, Bram = Cat-2, Wick = Cat-3, Sorrel = Cat-5) and `art/meow_vfx.png` — from the **Pet Cats Pack** asset pack — CC0 1.0 ("Can be used in commercial and non-commercial projects"). Copied unchanged by `tools/import_cats.gd`; the pack's sheet for each animation is listed in `data/cats.json`. `art/cats/larch_*.png` and `art/cats/rook_*.png` are recolours of Cat-3 and Cat-2 sheets, and `art/cats/bram_walk.png` is Cat-3's walk recoloured to Bram (`tools/recolor_cats.gd`).
+- `art/cats/*.png` (Fern = Cat-1, Bram = Cat-2, Wick = Cat-3, Sorrel = Cat-5) and `art/meow_vfx.png` — from the **Pet Cats Pack** asset pack — CC0 1.0 ("Can be used in commercial and non-commercial projects"). Copied unchanged by `tools/import_cats.gd`; the pack's sheet for each animation is listed in `data/cats.json`. `art/cats/larch_*.png` and `art/cats/rook_*.png` are recolours of Cat-3 and Cat-2 sheets, and `art/cats/bram_walk.png` is Cat-3's walk recoloured to Bram, and `art/cats/fox_*.png` (the combat sandbox fox) are Cat-1 sheets recoloured (`tools/recolor_cats.gd`).
 - `art/portraits/src/*.png` (Fern, Bram, Sorrel, Wick, Larch, Rook, Slate, Vex): portrait paintings supplied by the project owner for this game. `art/portraits/*.png` are head crops of them shrunk to 30x30 by `tools/make_portraits.gd`.
 - The app icons (`art/icon_*.png`) are Fern's first idle frame from that pack on meadow green, baked by `tools/make_art.gd` — CC0 1.0.
 

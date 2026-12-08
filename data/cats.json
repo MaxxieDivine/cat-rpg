@@ -15,6 +15,7 @@
 			"itch": {"file": "Itch", "fps": 8, "loops": 6},
 			"stretch": {"file": "Stretching", "fps": 9, "loops": 1}
 		}},
+		"fox": {"_note": "The combat sandbox fox (Part B): a placeholder recolour of Fern's sheets, rust red with dark legs and a cream chest.", "recolor": {"from": "fern", "map": {"#9b7521": "#c0501c", "#95701f": "#b84a1a", "#88671c": "#9c3c16", "#88671d": "#9c3c16", "#785b18": "#7a2c12", "#6b5012": "#2c1e18", "#505121": "#1e1a16", "#ac7a0a": "#2c1e18", "#d6c295": "#f2ead8", "#b59858": "#dcc7a6", "#116add": "#e0a020"}}, "anims": {"idle": {"file": "Idle", "fps": 7}, "walk": {"file": "Walk", "stride_px": 4.5}, "run": {"file": "Run", "stride_px": 7}, "stretch": {"file": "Stretching", "fps": 9, "loops": 1}}},
 		"bram": {"pack": "Cat-2", "fidget_after_s": 4.0, "fidgets": ["lick", "itch"], "anims": {
 			"sit": {"file": "Sitting", "fps": 1},
 			"lick": {"file": "Licking 1", "fps": 6, "loops": 2},
