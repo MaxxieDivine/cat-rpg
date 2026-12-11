@@ -16,8 +16,8 @@
 			{"if": {"patrol_offer": "border", "patrol_group": true}, "next": "border_group"},
 			{"next": "nothing"}
 		]},
-		"hunting_solo": {"speaker": "rook", "expression": "neutral", "text": "Hunting patrol. Bring back prey for the fresh-kill pile.", "next": "alone"},
-		"hunting_group": {"speaker": "rook", "expression": "neutral", "text": "Hunting patrol. Bring back prey for the fresh-kill pile.", "next": "with_mates"},
+		"hunting_solo": {"speaker": "rook", "expression": "neutral", "text": "Hunting patrol. Bring back prey for the fresh-catch pile.", "next": "alone"},
+		"hunting_group": {"speaker": "rook", "expression": "neutral", "text": "Hunting patrol. Bring back prey for the fresh-catch pile.", "next": "with_mates"},
 		"border_solo": {"speaker": "rook", "expression": "neutral", "text": "Border patrol. Mark the edge by the second hunting ground.", "next": "alone"},
 		"border_group": {"speaker": "rook", "expression": "neutral", "text": "Border patrol. Mark the edge by the second hunting ground.", "next": "with_mates"},
 		"alone": {"speaker": "rook", "expression": "neutral", "text": "You'll go alone, {player_name}. Can you manage that?", "choices": [
@@ -43,7 +43,7 @@
 			{"next": "well_done"}
 		]},
 		"news_scent": {"speaker": "rook", "expression": "neutral", "text": "Good work. But listen. The dawn patrol picked up a strange scent down by the river.", "next": "news_rogue"},
-		"news_rogue": {"speaker": "rook", "expression": "annoyed", "text": "Not Clan. A rogue, I'd bet my tail on it.", "next": "news_wick"},
+		"news_rogue": {"speaker": "rook", "expression": "annoyed", "text": "Not a tribe cat. A rogue, I'd bet my tail on it.", "next": "news_wick"},
 		"news_wick": {"speaker": "rook", "expression": "sad", "text": "And {name_wick} hasn't come back from hunting. That's not like him.", "next": "news_go"},
 		"news_go": {"speaker": "rook", "expression": "neutral", "text": "Go back out and find out what's going on. Be careful.", "set": {"rogue_news": true}, "end": true},
 		"warn": {"speaker": "rook", "expression": "neutral", "text": "{player_name}? You look like you've run all the way. What did you find?", "choices": [

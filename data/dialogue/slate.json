@@ -5,7 +5,7 @@
 			{"if": {"rogue_met": true}, "next": "go_away"},
 			{"next": "hello"}
 		]},
-		"hello": {"speaker": "slate", "expression": "annoyed", "text": "Well, well. A Clan kit, sniffing about by the river.", "choices": [
+		"hello": {"speaker": "slate", "expression": "annoyed", "text": "Well, well. A tribe kit, sniffing about by the river.", "choices": [
 			{"text": "What are you doing on our land?", "next": "fern_question", "set": {"rogue_choice": "question"}},
 			{"text": "Leave now, or else.", "next": "fern_threaten", "set": {"rogue_choice": "threaten"}},
 			{"if": {"carrying": true}, "text": "I brought you prey.", "next": "fern_bribe", "set": {"rogue_choice": "bribe"}}
@@ -13,7 +13,7 @@
 
 		"fern_question": {"speaker": "fern", "expression": "neutral", "text": "What are you doing on our land?", "next": "question_1"},
 		"question_1": {"speaker": "slate", "expression": "happy", "text": "Your land? The river doesn't care whose land it is.", "next": "question_2"},
-		"question_2": {"speaker": "slate", "expression": "happy", "text": "Your Clan cat? He's having a nice rest. With friends.", "choices": [
+		"question_2": {"speaker": "slate", "expression": "happy", "text": "Your tribemate? He's having a nice rest. With friends.", "choices": [
 			{"text": "Why is there red on your fur?", "next": "fern_red"},
 			{"text": "Where is he?", "next": "fern_where"}
 		]},
@@ -29,7 +29,7 @@
 		"end_threaten": {"speaker": "slate", "expression": "sad", "text": "...Fine. Fine! Keep your precious border.", "set": {"rogue_met": true}, "end": true},
 
 		"fern_bribe": {"speaker": "fern", "expression": "neutral", "text": "I brought you prey.", "next": "bribe_1"},
-		"bribe_1": {"speaker": "slate", "expression": "happy", "text": "Hm. Not bad, for Clan prey.", "choices": [
+		"bribe_1": {"speaker": "slate", "expression": "happy", "text": "Hm. Not bad, for tribe prey.", "choices": [
 			{"text": "Why is there red on your fur?", "next": "fern_red"},
 			{"text": "Now tell me where {name_wick} is.", "next": "fern_tell"}
 		]},
