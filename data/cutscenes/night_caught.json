@@ -9,7 +9,7 @@
 		{"move": "slate", "to": [238, 194], "speed": 120},
 		{"face": "fern", "dir": 1},
 		{"say": "fern", "expression": "sad", "text": "Let go of me!"},
-		{"say": "vex", "text": "Another little Clan spy. Put it with the others."},
+		{"say": "vex", "text": "Another little tribe spy. Put it with the others."},
 		{"set": {"rescue": "captured"}}
 	],
 	"then": {"area": "prisoner_den", "spawn": "nest", "message": "story.dragged_away", "lie": true, "wake": true}

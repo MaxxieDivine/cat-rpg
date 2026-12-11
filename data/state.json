@@ -34,7 +34,7 @@
 		"fixed_warriors": {"type": "bool"},
 		"fixed_leader": {"type": "bool"}
 	},
-	"text_vars": {"patrol_mates": "your clanmates"},
+	"text_vars": {"patrol_mates": "your tribemates"},
 	"bonds": ["bram", "sorrel", "wick"],
 	"expressions": ["neutral", "happy", "sad", "annoyed"]
 }

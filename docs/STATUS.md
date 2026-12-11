@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 · main at `3888eac` (PR #34) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-11 · main at `444f6fb` (PR #35) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
@@ -15,6 +15,7 @@ This is the one place that says what's built and what's next. Every PR updates i
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-11 | Wording: every line the player sees says tribe, tribemate and fresh-catch | #36 | (fix) |
 | 2026-12-08 | Combat sandbox B: the fox AI, flee / back-off endings | #34 | (new) |
 | 2026-12-08 | Combat sandbox A: arena, fighter basics, Fern's moves, moss dummy | #32 | (new) |
 | 2026-12-03 | Raid D: rebuilding meeting, materials, den repairs | #30 | 2.15 |
@@ -36,7 +37,6 @@ This is the one place that says what's built and what's next. Every PR updates i
 - **Phase 1 basics:** 1.3 tribe hunger (only the scripted raid meal exists), 1.4 day end, 1.5 save and load (only `save_data()` hooks), C.3 other dens (only the warriors' den entrance), C.4 Sunning Rock.
 
 ## Open bugs and polish
-- **"Clan" wording:** about a dozen player-facing lines still say "Clan" or "clanmates" (`rook.json`, `slate.json`, `naming.json`, `rogue_camp.json`, `night_caught.json`, `strings.json`, `state.json`), and `hunt.delivered` says "Fresh-kill for the Clan." Fix to "tribe" and "fresh-catch".
 - **P1, goal arrow:** doesn't turn toward goals behind Fern or in another area.
 - **P3, prey not drawn in Fern's mouth** (reported 2026-12-07 during the rebuild). "Paths can't be cleared" in the same report is raid Part E, which isn't built yet.
 
