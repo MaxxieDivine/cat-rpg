@@ -1,20 +1,21 @@
 # Status
 
-Updated 2026-12-11 · main at `444f6fb` (PR #35) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-13 · main at `150aa57` (PR #36) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
 ## Now
-**Combat sandbox, Part C: Wick's ally AI.** Spec and handoff notes: `docs/milestones/combat-sandbox.md`.
+**Combat sandbox, Part D: the special gauge and Fern's specials.** Spec and handoff notes: `docs/milestones/combat-sandbox.md`.
 
 ## Next up
-1. Combat sandbox Parts D (special gauge, Fern's specials) and E (commanding Wick).
+1. Combat sandbox Part E (commanding Wick: the pause menu and his specials).
 2. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
 3. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-13 | Combat sandbox C: Wick fights beside Fern on his own (follows, flanks the fox, weak swipes that can interrupt its bite, backs off when hurt, sits out at 0). 435 tests pass headless and with a display; phone screenshot checked | #37 | (new) |
 | 2026-12-11 | Wording: every line the player sees says tribe, tribemate and fresh-catch | #36 | (fix) |
 | 2026-12-08 | Combat sandbox B: the fox AI, flee / back-off endings | #34 | (new) |
 | 2026-12-08 | Combat sandbox A: arena, fighter basics, Fern's moves, moss dummy | #32 | (new) |
@@ -48,6 +49,7 @@ Max played the fox fight: **fine as it is for now**, not urgent. Improvements fo
 
 ## Phone checks still open
 These sessions ended without seeing the build on a real phone. Max, tick off what you've already checked.
+- [ ] Combat sandbox C, Wick as an ally (PR #37): play a few fights with Wick in
 - [x] Combat sandbox A and B (`3888eac`): played by Max, see above
 - [ ] Raid D (`93775d7`)
 - [ ] Scene select button on the title (`f1e3808`)
