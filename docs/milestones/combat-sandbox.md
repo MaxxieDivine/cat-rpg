@@ -4,10 +4,17 @@
 
 - **Part A: done** (PR #32, merged and deployed, merge commit `85fc310`). The sandbox, fighter basics, Fern's move / swipe / dodge and the moss dummy. How it is built is in CLAUDE.md, "Combat sandbox".
 - **Part B: done.** The fox: `scripts/core/fighter_ai.gd` (its state machine), flee / back-off endings in `combat.gd` and `fighter.gd`, the end panel in `combat_sandbox.gd`, fox art (a recolour of Fern's sheets). How it is built is in CLAUDE.md, "Combat sandbox".
-- **Part C: next.** Wick's ally AI. Start here.
-- Parts D, E: not started.
+- **Part C: done** (2026-12-13). Wick's ally AI: `fighter_ai.gd` `_ally()` (`"brain": "ally"`), Wick in the default roster. How it is built is in `docs/systems/combat.md`.
+- **Part D: next.** The special gauge and Fern's specials. Start here.
+- Part E: not started.
 
-### Notes for Part C (from building Part B)
+### Notes for Part D (from building Part C)
+- **Gauge from hits:** every `hit` event names `by`; Fern's and Wick's hits can feed the gauge from there (Wick: `by == "wick"`). `fighter.last_hit` is the foe a fighter hit last.
+- **Wick never does more than swipe** on his own, as E4 wants: `_ally()` only ever calls `swipe()`. His specials (Part E) can be new AI states that the command menu starts.
+- **Interrupts already exist:** `fighter.interrupt()` (wind-up -> recovery) and the `interrupt` event. Tackle (E2) can reuse it; it is what Wick's `interrupt_chance` rolls today.
+- **Pausing:** the sandbox's `set_paused()` stops `combat.step()`; nothing in the core needs to change for a full-pause menu.
+
+### Notes for Part C (from building Part B, kept for reference)
 - **Where the AI lives:** `fighter_ai.gd` `think()` dispatches on the fighter's `brain` stat (`"fox"` now). Give Wick `"brain": "ally"` in `kinds.wick` and add `_ally()`; combat.gd already calls `think()` / `after_step()` for every `control == "ai"` fighter and moves it by the returned stick, like the player.
 - **Target choice already matters:** the fox's `pick_target()` prefers `last_hit_by` if that fighter is still in the fight, else the closest cat. Wick hitting it will pull it onto him with no extra work.
 - **The fox never flinches** (`hitstun_s` 0) so mashing can't cancel its bite. C3's optional "interrupt the wind-up" needs its own rule (e.g. an `interrupt_chance` stat rolled on `rng` when Wick hits during `windup`), not hitstun.

@@ -131,5 +131,6 @@
 	"combat.again": "Again",
 	"combat.win": "The fox runs off! You win.",
 	"combat.lose": "{name} backs off. The fox wins.",
-	"combat.retreat_line": "Too much... I have to back off."
+	"combat.retreat_line": "Too much... I have to back off.",
+	"combat.interrupt": "Flinch!"
 }

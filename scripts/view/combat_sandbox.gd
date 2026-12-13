@@ -28,6 +28,11 @@ extends Control
 ## ("lose"). `END_PANEL_S` later the end panel shows: a title and Again
 ## (reset; Enter / Space / pad South) and Back (scene select; Esc / pad
 ## East / pad Back), 48-unit buttons in the middle of the safe area.
+##
+## Part C: Wick fights beside Fern on his own (fighter_ai.gd "ally"); his
+## label shows FOLLOW / ENGAGE / SWIPE / BACK OFF / HIT / SIT OUT. When one
+## of his hits cuts the fox's wind-up short, a word pops over the fox
+## (`combat.interrupt`).
 
 signal back_requested
 
@@ -430,6 +435,8 @@ func _handle(events: Array[Dictionary]) -> void:
 				_pop_number(ev)
 			"flee":
 				sound.play("rustle")
+			"interrupt":
+				_pop_word(str(ev["id"]), GameStrings.text("combat.interrupt"))
 			"end":
 				end_t = 0.0
 				sound.play("confirm" if ev["outcome"] == "win" else "cancel")
@@ -449,6 +456,19 @@ func _pop_number(ev: Dictionary) -> void:
 	# Above the head and its label.
 	var head: Vector2 = f.pos - Vector2(0, 40) if f != null else ev["pos"]
 	numbers.append({"label": l, "t": 0.0, "at": head + Vector2(randf_range(-4, 4), 0)})
+	_place_number(numbers[-1])
+
+
+## A word over a fighter's head (an interrupted wind-up), rising and
+## fading like a damage number, a little higher so both can show.
+func _pop_word(id: String, text: String) -> void:
+	var f = combat.fighter(id)
+	if f == null:
+		return
+	var l := _label("Word", 13)
+	l.text = text
+	l.reset_size()
+	numbers.append({"label": l, "t": 0.0, "at": f.pos - Vector2(0, 50)})
 	_place_number(numbers[-1])
 
 
