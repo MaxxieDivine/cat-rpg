@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 · main at `603c4cd` (PR #37) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-13 · main at `aefff67` (PR #38) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
@@ -9,7 +9,7 @@ This is the one place that says what's built and what's next. Every PR updates i
 
 ## Next up
 1. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
-2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project.
+2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
