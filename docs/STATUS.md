@@ -10,7 +10,7 @@ This is the one place that says what's built and what's next. Every PR updates i
 ## Next up
 1. Combat sandbox Part E (commanding Wick: the pause menu and his specials).
 2. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
-3. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project.
+3. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
