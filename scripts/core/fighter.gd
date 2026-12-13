@@ -11,6 +11,14 @@ extends RefCounted
 ## AI fighter at `flee_below` of its health: it runs off the arena's edge,
 ## can't be hit, and is `gone` once out of sight; Part B).
 ##
+## Specials (Part D, the player's: Fern), each paid for with a segment of
+## the fight's shared gauge (combat.gd): "rake" (Raking claws: she stands
+## still for `rake_s` while `rake_hits` strikes land ahead of her) and
+## "pounce" (a leap of up to `pounce_range_px` at her foe over `pounce_s`,
+## can't be hit in the air) -> "land" (the heavy hit on landing, then
+## `pounce_recover_s` standing: her opening). A hit in "rake" or "land"
+## puts her in hitstun like any other (the rake is cut short).
+##
 ## The attack meter (Secret of Mana): empty after every swipe, full again
 ## after `meter_refill_s`. A swipe before it's full still lands, for less
 ## (`weak_damage` of the damage at an empty meter, rising to all of it along
@@ -78,7 +86,43 @@ const STATS := {
 	"interrupt_chance": 0.0,
 	"low_health": 0.0,
 	"keep_away_px": 64.0,
+	# Part D, the special gauge (combat.gd) and the player's specials. Each
+	# point of swipe damage this fighter lands fills `gauge_per_damage` of a
+	# gauge segment (Fern the most, Wick a little; specials fill nothing).
+	# `special_1` / `special_2`: the specials its actions cast ("rake",
+	# "pounce", "" = none); each costs `special_cost` segments.
+	"gauge_per_damage": 0.0,
+	"special_1": "",
+	"special_2": "",
+	"special_cost": 1,
+	# Raking claws: `rake_hits` strikes of `rake_damage` spread over
+	# `rake_s`, each a circle `rake_reach` ahead, `rake_radius` wide,
+	# pushing `rake_knock_px`. She stands still while it plays.
+	"rake_s": 0.8,
+	"rake_hits": 4,
+	"rake_damage": 7,
+	"rake_reach": 13.0,
+	"rake_radius": 13.0,
+	"rake_knock_px": 3.0,
+	# Pounce: a leap of up to `pounce_range_px` at her foe (landing
+	# `pounce_gap_px` short of its feet), `pounce_height_px` high over
+	# `pounce_s`, can't be hit in the air; on landing a hit of
+	# `pounce_damage` (a circle `pounce_radius` wide, `swipe_reach` ahead)
+	# pushing `pounce_knock_px` that cuts a wind-up short, then
+	# `pounce_recover_s` standing.
+	"pounce_range_px": 80.0,
+	"pounce_gap_px": 20.0,
+	"pounce_s": 0.4,
+	"pounce_height_px": 10.0,
+	"pounce_damage": 24,
+	"pounce_radius": 16.0,
+	"pounce_knock_px": 16.0,
+	"pounce_recover_s": 0.35,
 }
+
+## The specials there are (Part D); the names and cut-ins are in strings.json
+## combat.special_<id>.
+const SPECIALS := ["rake", "pounce"]
 
 var id := ""
 var kind := ""
@@ -137,6 +181,13 @@ var ai_wait := 0.0
 var retreat_dir := Vector2.ZERO
 ## A fleeing fighter that ran off the arena: out of the fight.
 var gone := false
+## The special in progress ("rake" / "pounce", "" = none; Part D) and how
+## many of its hits have been dealt (combat.gd deals them).
+var special := ""
+var special_n := 0
+## A pounce's leap: where it started and where it lands.
+var leap_from := Vector2.ZERO
+var leap_to := Vector2.ZERO
 
 
 func _init(spec: Dictionary = {}, kind_stats: Dictionary = {}) -> void:
@@ -181,6 +232,10 @@ func reset() -> void:
 	ai_wait = 0.0
 	retreat_dir = Vector2.ZERO
 	gone = false
+	special = ""
+	special_n = 0
+	leap_from = Vector2.ZERO
+	leap_to = Vector2.ZERO
 	if control == "ai":
 		ai_state = "IDLE"
 
@@ -216,6 +271,26 @@ func is_swiping() -> bool:
 	return state in ["windup", "active", "recover"]
 
 
+## Doing a special (Part D): raking, in a pounce's leap or landing.
+func is_special() -> bool:
+	return state in ["rake", "pounce", "land"]
+
+
+## In the air (a dodge or a pounce): passes over others' feet.
+func airborne() -> bool:
+	return state == "dodge" or state == "pounce"
+
+
+## The special an action casts: `slot` 1 or 2 ("" = none).
+func special_for(slot: int) -> String:
+	return str(stat("special_%d" % slot))
+
+
+## Free to start a special now: standing, moving or in a swipe's recovery.
+func can_special() -> bool:
+	return not is_out() and (can_act() or state == "recover")
+
+
 func is_down() -> bool:
 	return state == "down"
 
@@ -237,8 +312,11 @@ func can_act() -> bool:
 
 
 func invulnerable() -> bool:
-	if invuln_t > 0.0:
-		return true
+	return invuln_t > 0.0 or state == "pounce" or _dodge_iframes()
+
+
+## In a dodge's invulnerable frames.
+func _dodge_iframes() -> bool:
 	return state == "dodge" and state_t >= fstat("iframes_from_s") and state_t < fstat("iframes_to_s")
 
 
@@ -301,19 +379,109 @@ func hop() -> float:
 	return sin(k * PI)
 
 
+## How high off the ground the fighter is (world px, cosmetic): a dodge's
+## hop or a pounce's leap.
+func lift_px() -> float:
+	if state == "pounce":
+		var k := clampf(state_t / maxf(0.01, fstat("pounce_s")), 0.0, 1.0)
+		return 4.0 * k * (1.0 - k) * fstat("pounce_height_px")
+	return hop() * fstat("dodge_height_px")
+
+
+## Starts the special `which` (Part D; combat.gd checks and spends the
+## gauge first). A pounce leaps at `at` (a foe's feet; Vector2.INF = none:
+## straight ahead), up to `pounce_range_px`, landing `pounce_gap_px` short
+## and inside `bounds`, clear of `solids`. True if it began.
+func start_special(which: String, at: Vector2 = Vector2.INF, bounds: Rect2 = Rect2(), solids: Array = []) -> bool:
+	if not can_special() or not which in SPECIALS:
+		return false
+	buffered = ""
+	buffer_t = 0.0
+	vel = Vector2.ZERO
+	special = which
+	special_n = 0
+	hit_ids.clear()
+	if which == "rake":
+		_enter("rake")
+		return true
+	# Pounce.
+	var dir := aim
+	var reach := fstat("pounce_range_px")
+	if at != Vector2.INF and at.distance_to(pos) > 0.5:
+		dir = (at - pos).normalized()
+		reach = minf(reach, maxf(0.0, at.distance_to(pos) - fstat("pounce_gap_px")))
+	aim = _eight(dir) if at == Vector2.INF else dir
+	if absf(dir.x) > 0.01:
+		facing = 1 if dir.x > 0.0 else -1
+	leap_from = pos
+	leap_to = _landing(pos, pos + dir * reach, bounds, solids)
+	_enter("pounce")
+	return true
+
+
+## The farthest point on the way from `from` to `to` where the feet fit
+## inside `bounds` (if any) and clear of `solids` (as hunting's pounce).
+func _landing(from: Vector2, to: Vector2, bounds: Rect2, solids: Array) -> Vector2:
+	var fp := footprint()
+	for i in range(10, -1, -1):
+		var p := from.lerp(to, i / 10.0)
+		var r := Rect2(p.x - fp.x / 2.0, p.y - fp.y, fp.x, fp.y)
+		if bounds.has_area() and not bounds.encloses(r):
+			continue
+		if solids.any(func(s: Rect2) -> bool: return s.intersects(r)):
+			continue
+		return p
+	return from
+
+
+## Seconds between two of the rake's strikes, and when strike `i` lands.
+func rake_interval() -> float:
+	return fstat("rake_s") / maxf(1.0, fstat("rake_hits"))
+
+
+func rake_strike_at(i: int) -> float:
+	return (float(i) + 0.5) * rake_interval()
+
+
+## The rake's strikes due by now (combat.gd deals each once).
+func rake_due() -> int:
+	if state != "rake":
+		return 0
+	var n := int(stat("rake_hits"))
+	var due := 0
+	for i in n:
+		if state_t >= rake_strike_at(i):
+			due = i + 1
+	return due
+
+
+## Where the special's hits land (a circle ahead along `aim`).
+func special_center() -> Vector2:
+	if special == "rake":
+		return pos + aim * fstat("rake_reach")
+	return pos + aim * fstat("swipe_reach")
+
+
 ## Takes a hit of `damage` pushed along `dir` from `by`. Returns false if
 ## invulnerable (no hit). An immortal fighter (the dummy) is back to full
 ## when it would reach 0.
-func take_hit(damage: int, dir: Vector2, by: String) -> bool:
-	if invulnerable() or is_out():
+## `pierce` (a special's strikes): ignores the brief invulnerability after
+## a hit (not a dodge's), so every strike of a rake lands.
+func take_hit(damage: int, dir: Vector2, by: String, knock_px: float = -1.0, pierce: bool = false) -> bool:
+	if is_out() or _dodge_iframes() or state == "pounce":
+		return false
+	if invuln_t > 0.0 and not pierce:
 		return false
 	health -= damage
 	last_hit_by = by
+	if is_special():
+		special = ""
 	flash_t = fstat("flash_s")
 	invuln_t = fstat("invuln_s")
 	var knock_s := maxf(0.01, fstat("knock_s"))
 	var weight := maxf(0.1, fstat("weight"))
-	knock_vel = dir.normalized() * fstat("knockback_px") / knock_s / weight
+	var push := fstat("knockback_px") if knock_px < 0.0 else knock_px
+	knock_vel = dir.normalized() * push / knock_s / weight
 	knock_t = knock_s
 	buffered = ""
 	if health <= 0:
@@ -410,6 +578,27 @@ func step(dt: float, move: Vector2, events: Array[Dictionary]) -> Vector2:
 		"hitstun":
 			if state_t >= fstat("hitstun_s"):
 				_enter("idle")
+		"rake":
+			# Standing still while the strikes land (combat.gd deals them).
+			vel = Vector2.ZERO
+			if state_t >= fstat("rake_s"):
+				special = ""
+				_enter("idle")
+			return _knock(dt)
+		"pounce":
+			var total_p := maxf(0.01, fstat("pounce_s"))
+			if state_t >= total_p:
+				# Lands: combat.gd deals the hit, then she recovers.
+				_enter("land")
+				events.append({"type": "land", "id": id, "pos": leap_to})
+				return (leap_to - pos) / maxf(dt, 0.001)
+			return (leap_to - leap_from) / total_p
+		"land":
+			vel = Vector2.ZERO
+			if state_t >= fstat("pounce_recover_s"):
+				special = ""
+				_enter("idle")
+			return _knock(dt)
 		"down":
 			# Backs off a few steps (the player), then lies low.
 			if retreat_dir != Vector2.ZERO and state_t < fstat("retreat_s"):

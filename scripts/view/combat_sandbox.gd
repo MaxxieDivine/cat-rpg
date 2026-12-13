@@ -33,6 +33,15 @@ extends Control
 ## label shows FOLLOW / ENGAGE / SWIPE / BACK OFF / HIT / SIT OUT. When one
 ## of his hits cuts the fox's wind-up short, a word pops over the fox
 ## (`combat.interrupt`).
+##
+## Part D: the special gauge (combat.gd `gauge`, shared by the team) is the
+## third bar top left, in segments (gold when a segment is full). U / pad Y
+## / the touch button above Dodge casts special 1 (Raking claws), I / pad B
+## / the button above the paw special 2 (Pounce); each pops its name over
+## Fern. Without a full segment nothing happens but the gauge bar flashes
+## and `combat.no_gauge` pops over her. A cut-in (combat.json "cutin_s" >
+## 0) shows the special's name in the middle while the fight is frozen; a
+## real cut-in animation can replace `cutin_label` later.
 
 signal back_requested
 
@@ -55,6 +64,8 @@ const NUMBER_S := 0.7
 const NUMBER_RISE := 18.0
 ## Seconds from the end of a fight to the end panel.
 const END_PANEL_S := 1.4
+## Seconds the gauge bar flashes after a special it couldn't pay for.
+const DENIED_FLASH_S := 0.45
 
 var tuning: Dictionary = {}
 var palette: Dictionary = {}
@@ -94,6 +105,10 @@ var end_buttons: Dictionary = {}
 var say_label: Label
 ## Seconds since the fight ended (-1 while it's on).
 var end_t := -1.0
+## The gauge bar flashes after a denied special (seconds left).
+var denied_t := 0.0
+## The cut-in hook's placeholder: the special's name, mid-screen.
+var cutin_label: Label
 var _font: Font
 var _cam_center := Vector2.INF
 
@@ -170,6 +185,9 @@ func _ready() -> void:
 	touch.dodge_pressed.connect(func() -> void:
 		_set_last_input("touch")
 		_dodge(GameInput.read_move(touch)))
+	touch.special_pressed.connect(func(slot: int) -> void:
+		_set_last_input("touch")
+		_special(slot))
 	touch.visible = ScreenMetrics.is_touch()
 	add_child(touch)
 
@@ -181,6 +199,8 @@ func _ready() -> void:
 	_button("back", GameStrings.text("combat.back"))
 	say_label = _label("Say", 14)
 	say_label.visible = false
+	cutin_label = _label("Cutin", 24)
+	cutin_label.visible = false
 	_build_end_panel()
 	buttons["reset"].pressed.connect(reset)
 	buttons["labels"].pressed.connect(toggle_labels)
@@ -314,8 +334,10 @@ static func display_name(id: String) -> String:
 func reset() -> void:
 	combat.reset()
 	end_t = -1.0
+	denied_t = 0.0
 	end_panel.visible = false
 	say_label.visible = false
+	cutin_label.visible = false
 	touch.visible = last_input == "touch" or (last_input == "" and ScreenMetrics.is_touch())
 	for n in numbers:
 		n["label"].queue_free()
@@ -404,6 +426,9 @@ func _process(dt: float) -> void:
 		_set_last_input("touch")
 	var events: Array[Dictionary] = combat.step(dt, move)
 	_handle(events)
+	denied_t = maxf(0.0, denied_t - dt)
+	if cutin_label.visible and not combat.is_frozen():
+		cutin_label.visible = false
 	if end_t >= 0.0:
 		end_t += dt
 		if end_t >= END_PANEL_S and not end_panel.visible:
@@ -423,6 +448,18 @@ func _dodge(dir: Vector2) -> void:
 		combat.dodge(dir)
 
 
+## Casts Fern's special in `slot` (1 or 2), if the gauge can pay for it
+## (combat.gd says why not with a "special_denied" event).
+func _special(slot: int) -> void:
+	if not paused and not held:
+		combat.special(slot)
+
+
+## A special's name (strings.json combat.special_<id>).
+static func special_name(which: String) -> String:
+	return GameStrings.text("combat.special_" + which)
+
+
 func _handle(events: Array[Dictionary]) -> void:
 	for ev in events:
 		match ev["type"]:
@@ -437,6 +474,21 @@ func _handle(events: Array[Dictionary]) -> void:
 				sound.play("rustle")
 			"interrupt":
 				_pop_word(str(ev["id"]), GameStrings.text("combat.interrupt"))
+			"special":
+				sound.play("hiss" if ev["special"] == "rake" else "pounce")
+				if combat.cutin_s() <= 0.0:
+					# (With a cut-in its name shows mid-screen instead.)
+					_pop_word(str(ev["id"]), special_name(str(ev["special"])) + "!", 15)
+			"special_denied":
+				denied_t = DENIED_FLASH_S
+				sound.play("cancel")
+				_pop_word(str(ev["id"]), GameStrings.text("combat.no_gauge"))
+			"segment":
+				sound.play("confirm")
+			"cutin":
+				cutin_label.text = special_name(str(ev["special"]))
+				cutin_label.visible = true
+				_place_cutin()
 			"end":
 				end_t = 0.0
 				sound.play("confirm" if ev["outcome"] == "win" else "cancel")
@@ -461,11 +513,11 @@ func _pop_number(ev: Dictionary) -> void:
 
 ## A word over a fighter's head (an interrupted wind-up), rising and
 ## fading like a damage number, a little higher so both can show.
-func _pop_word(id: String, text: String) -> void:
+func _pop_word(id: String, text: String, size: int = 13) -> void:
 	var f = combat.fighter(id)
 	if f == null:
 		return
-	var l := _label("Word", 13)
+	var l := _label("Word", size)
 	l.text = text
 	l.reset_size()
 	numbers.append({"label": l, "t": 0.0, "at": f.pos - Vector2(0, 50)})
@@ -526,6 +578,12 @@ func _sync_views(dt: float) -> void:
 	if p != null:
 		touch.ready_swipe = p.meter_full()
 		touch.ready_dodge = p.dodge_cd <= 0.0 and not p.is_down()
+		touch.ready_special = combat.can_afford(p) and not combat.is_over()
+		var names: Array[String] = []
+		for slot in [1, 2]:
+			var which: String = p.special_for(slot)
+			names.append(GameStrings.text("combat.special_short_" + which) if which != "" else "")
+		touch.special_labels = names
 	_place_labels()
 	hud.queue_redraw()
 
@@ -543,7 +601,7 @@ func _place_labels() -> void:
 		var key := "combat.label_ai" if f.control == "ai" else "combat.label"
 		l.text = GameStrings.text(key, {"name": display_name(id), "hp": f.health, "max": f.max_health(), "state": f.ai_state})
 		l.reset_size()
-		var head: Vector2 = f.pos - Vector2(0, 30 + roundf(f.hop() * f.fstat("dodge_height_px")))
+		var head: Vector2 = f.pos - Vector2(0, 30 + roundf(f.lift_px()))
 		var at := world_to_ui(head) - Vector2(l.size.x / 2.0, l.size.y)
 		var r := Rect2(at, l.size)
 		for i in placed.size():
@@ -569,7 +627,19 @@ func _place_say(placed: Array[Rect2]) -> void:
 	say_label.position = metrics.snap(r.position)
 
 
-## Top left: Fern's health and her attack meter.
+## The cut-in's name, centred a quarter of the way down the safe area
+## (over the fight, clear of Fern, who the camera keeps in the middle).
+func _place_cutin() -> void:
+	if metrics == null:
+		return
+	cutin_label.reset_size()
+	var safe: Rect2 = metrics.safe_rect
+	var at := Vector2(safe.get_center().x, safe.position.y + safe.size.y * 0.27)
+	cutin_label.position = metrics.snap(at - cutin_label.size / 2.0)
+
+
+## Top left: Fern's health, her attack meter and the team's special gauge
+## (one block per segment).
 func _draw_hud() -> void:
 	if metrics == null:
 		return
@@ -593,6 +663,26 @@ func _draw_hud() -> void:
 		hud.draw_rect(bar, Color(str(ui.get("bar_back", "#3a3446"))))
 		hud.draw_rect(Rect2(bar.position, Vector2(roundf(w * clampf(r[1], 0.0, 1.0)), bar.size.y)), r[2])
 		at.y += 26.0
+	_draw_gauge(at, w, font, ui)
+
+
+func _draw_gauge(at: Vector2, w: float, font: Font, ui: Dictionary) -> void:
+	var name_col := Color(str(ui.get("paper", "#f6eedb")))
+	if denied_t > 0.0 and int(denied_t / 0.075) % 2 == 0:
+		name_col = Color(str(ui.get("hunger", "#d8465a")))
+	var title := GameStrings.text("combat.gauge")
+	hud.draw_string_outline(font, at + Vector2(0, 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0.11, 0.09, 0.14, 0.9))
+	hud.draw_string(font, at + Vector2(0, 11), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, name_col)
+	var n: int = combat.segments
+	var gap := 3.0
+	var seg_w := floorf((w - gap * (n - 1)) / n)
+	for i in n:
+		var bar := Rect2(at + Vector2(i * (seg_w + gap), 14), Vector2(seg_w, 7))
+		var fill := clampf(combat.gauge - float(i), 0.0, 1.0)
+		hud.draw_rect(bar.grow(1.5), Color(str(palette.get("ink", "#1c1824"))))
+		hud.draw_rect(bar, Color(str(ui.get("bar_back", "#3a3446"))))
+		var col := _gold() if fill >= 1.0 else Color(str(ui.get("thirst", "#5aa0d8")))
+		hud.draw_rect(Rect2(bar.position, Vector2(roundf(seg_w * fill), bar.size.y)), col)
 
 
 ## A full meter / a full-meter hit: the palette's butterfly gold.
@@ -632,6 +722,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("dodge"):
 		_dodge(GameInput.read_move(touch))
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("special_1"):
+		_special(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("special_2"):
+		_special(2)
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed:
 		match event.physical_keycode:
 			KEY_R:
@@ -650,5 +746,6 @@ func stats() -> Dictionary:
 	for f in combat.fighters():
 		out[f.id] = {"hp": f.health, "state": f.state, "ai": f.ai_state, "meter": snappedf(f.meter, 0.01), "pos": [f.pos.x, f.pos.y], "gone": f.gone}
 	out["outcome"] = combat.outcome
+	out["gauge"] = snappedf(combat.gauge, 0.01)
 	out["end_panel"] = end_panel_open()
 	return out

@@ -19,6 +19,14 @@ extends "res://tests/test_base.gd"
 ## - Part C, Wick: in by default, his label goes from ENGAGE to SWIPE as he
 ##   joins the fight, a lucky hit pops the interrupt word over the fox; with
 ##   the fox switched out by touch he follows Fern (FOLLOW).
+## - Part D, the specials: by keyboard against the dummy, U with an empty
+##   gauge does nothing but flash the gauge and pop "Gauge not full"; with a
+##   full gauge U rakes and I pounces (names pop, the gauge goes down); pad
+##   Y rakes; the cut-in hook shows the special's name mid-screen while the
+##   fight is frozen; by touch on a phone, the Rake / Pounce buttons above
+##   Dodge and the paw, dim with an empty gauge, lit with a segment, Pounce
+##   leaps at the fox; on a small phone they fit the safe area and overlap
+##   nothing.
 ## With a display (--shots=<dir>) it saves screenshots (combat_*).
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
@@ -232,6 +240,17 @@ func test_small_phone_layout() -> void:
 			check(not o.intersects(r), "%s doesn't overlap another button (%s vs %s)" % [id, r, o])
 		rects.append(r)
 		check(not r.intersects(sb.touch.button_rect()) and not r.intersects(sb.touch.crouch_rect()), "%s clear of the swipe / dodge buttons" % id)
+		for slot in [1, 2]:
+			check(not r.intersects(sb.touch.special_rect(slot)), "%s clear of special %d's button" % [id, slot])
+	var specials: Array[Rect2] = [sb.touch.special_rect(1), sb.touch.special_rect(2)]
+	for slot in [1, 2]:
+		var sr: Rect2 = specials[slot - 1]
+		check(sb.touch.special_shown(slot), "special %d's button shows" % slot)
+		check(app.metrics.safe_rect.encloses(sr), "special %d's button inside the safe area" % slot)
+		check(sr.size.x >= 48.0, "special %d's button is a 48-unit target" % slot)
+		for o in [sb.touch.button_rect(), sb.touch.crouch_rect()]:
+			check(not sr.intersects(o), "special %d's button clear of swipe / dodge" % slot)
+	check(not specials[0].intersects(specials[1]), "the two special buttons apart")
 	await _shot(app, "combat_small_phone")
 	_close(app)
 
@@ -440,6 +459,117 @@ func test_wick_joins_the_fight_and_follows_with_the_fox_out() -> void:
 	await _until(func() -> bool: return wick.ai_state == "FOLLOW", 2000)
 	check_eq(wick.ai_state, "FOLLOW", "Wick follows")
 	check(sb.labels["wick"].text.contains("FOLLOW"), "his label says so")
+	_close(app)
+
+
+func test_keyboard_specials_on_the_dummy() -> void:
+	var app: Control = await _sandbox(DESKTOP)
+	var sb: Control = app.sandbox
+	var c = sb.combat
+	var fern = c.player()
+	var dummy = c.fighter("dummy")
+	Input.action_press("move_right")
+	await _until(func() -> bool: return dummy.pos.x - fern.pos.x <= 16.0, 4000)
+	Input.action_release("move_right")
+	await _frames(10)
+	# Empty gauge: U does nothing but say why.
+	c.gauge = 0.0
+	var hp: int = dummy.health
+	_key(KEY_U)
+	await _frames(2)
+	check(not fern.is_special(), "U with an empty gauge: no rake")
+	check(sb.denied_t > 0.0, "the gauge bar flashes")
+	var words: Array = sb.numbers.map(func(n: Dictionary) -> String: return n["label"].text)
+	check(words.has(_s("combat.no_gauge")), "and '%s' pops over Fern (%s)" % [_s("combat.no_gauge"), words])
+	check_eq(dummy.health, hp, "the dummy untouched")
+	await _shot(app, "combat_desktop_no_gauge")
+	# Fill it: U rakes.
+	c.gauge = 2.0
+	await _until(func() -> bool: return fern.can_act(), 1000)
+	_key(KEY_U)
+	await _frames(2)
+	check_eq(fern.state, "rake", "U rakes")
+	check_near(c.gauge, 1.0, 0.02, "one segment spent")
+	words = sb.numbers.map(func(n: Dictionary) -> String: return n["label"].text)
+	check(words.has(_s("combat.special_rake") + "!"), "its name pops (%s)" % [words])
+	await _frames(20)
+	await _shot(app, "combat_desktop_rake")
+	await _until(func() -> bool: return fern.state != "rake", 2000)
+	check(hp - dummy.health >= int(fern.stat("rake_damage")) * int(fern.stat("rake_hits")), "the dummy took every strike (%d)" % (hp - dummy.health))
+	check(sb.stats().has("gauge"), "catRpgStats.combat has the gauge")
+	# I pounces (at the dummy: step back first).
+	Input.action_press("move_left")
+	await _until(func() -> bool: return dummy.pos.x - fern.pos.x >= 60.0, 3000)
+	Input.action_release("move_left")
+	await _until(func() -> bool: return fern.can_act(), 1000)
+	var x: float = fern.pos.x
+	_key(KEY_I)
+	await _frames(2)
+	check_eq(fern.state, "pounce", "I pounces")
+	await _frames(10)
+	await _shot(app, "combat_desktop_pounce")
+	await _until(func() -> bool: return fern.state != "pounce", 2000)
+	check(fern.pos.x > x + 10.0, "leapt at the dummy (%s -> %s)" % [x, fern.pos.x])
+	check(c.gauge < 0.1, "the gauge is spent")
+	# Pad Y: special 1.
+	c.gauge = 1.0
+	await _until(func() -> bool: return fern.can_act(), 1500)
+	_pad(JOY_BUTTON_Y)
+	await _frames(2)
+	check_eq(fern.state, "rake", "pad Y rakes")
+	check(sb.help.text.contains("U") and sb.help.text.contains("I"), "the key help names U and I")
+	_close(app)
+
+
+func test_the_cut_in_hook_shows_the_name_while_frozen() -> void:
+	var app: Control = await _sandbox(DESKTOP)
+	var sb: Control = app.sandbox
+	var c = sb.combat
+	c.data["cutin_s"] = 0.4
+	c.gauge = 1.0
+	_key(KEY_I)
+	await _frames(2)
+	check(c.is_frozen(), "the fight freezes for the cut-in")
+	check(sb.cutin_label.visible and sb.cutin_label.text == _s("combat.special_pounce"), "its name shows mid-screen (%s)" % sb.cutin_label.text)
+	check(app.metrics.safe_rect.encloses(Rect2(sb.cutin_label.position, sb.cutin_label.size)), "inside the safe area")
+	await _shot(app, "combat_desktop_cutin")
+	await _until(func() -> bool: return not c.is_frozen(), 2000)
+	await _frames(2)
+	check(not sb.cutin_label.visible, "and goes once it's over")
+	check(c.player().state in ["pounce", "land"], "then she pounces")
+	_close(app)
+
+
+func test_touch_special_buttons_on_a_phone() -> void:
+	var app: Control = await _sandbox(TARGET_PHONE, true)
+	var sb: Control = app.sandbox
+	var c = sb.combat
+	var tc: Control = sb.touch
+	var fern = c.player()
+	var fox = c.fighter("fox")
+	await _frames(2)
+	check(tc.special_shown(1) and tc.special_shown(2), "Rake and Pounce buttons show")
+	check_eq(tc.special_labels, [_s("combat.special_short_rake"), _s("combat.special_short_pounce")] as Array[String], "labelled")
+	check(tc.special_rect(1).get_center().x < tc.special_rect(2).get_center().x, "Rake above Dodge, Pounce above the paw")
+	c.gauge = 0.0
+	await _frames(2)
+	check(not tc.ready_special, "dim with an empty gauge")
+	await _press(app, 3, tc.special_rect(1).get_center())
+	await _frames(1)
+	check(not fern.is_special() and sb.denied_t > 0.0, "a tap says why and does nothing")
+	await _shot(app, "combat_phone_specials_dim")
+	c.gauge = 1.0
+	await _frames(2)
+	check(tc.ready_special, "lit with a segment")
+	await _shot(app, "combat_phone_specials_lit")
+	var d0: float = fern.pos.distance_to(fox.pos)
+	await _press(app, 4, tc.special_rect(2).get_center())
+	check(fern.state == "pounce" or fern.state == "land", "Pounce leaps (%s)" % fern.state)
+	await _frames(8)
+	await _shot(app, "combat_phone_pounce")
+	await _until(func() -> bool: return fern.state != "pounce", 2000)
+	check(fern.pos.distance_to(fox.pos) < d0, "at the fox (%.0f -> %.0f px)" % [d0, fern.pos.distance_to(fox.pos)])
+	check(not tc.ready_special, "the buttons dim again")
 	_close(app)
 
 

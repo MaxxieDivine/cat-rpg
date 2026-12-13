@@ -18,6 +18,12 @@ extends Node2D
 ## walks backwards while she backs off, then lies low. A fleeing fighter
 ## that is `gone` is hidden.
 ##
+## Specials (Part D): Raking claws swaps between two run frames on every
+## strike with a bigger set of claw marks each time; Pounce holds the
+## stretched run frame, lifted `pounce_height_px` at the top of the leap and
+## see-through (it can't be hit), and lands on the flat-footed frame with a
+## wide claw mark.
+##
 ## Inspector: every number in fighter.gd STATS shows under "Fighter stats"
 ## (remote Inspector: Game > ... > Sorted > Fighter_<id>); changing one
 ## changes the fighter at once.
@@ -68,11 +74,12 @@ func setup(f, palette: Dictionary) -> void:
 func sync(dt: float) -> void:
 	var f = fighter
 	position = f.pos.round()
-	var lift := roundf(f.hop() * f.fstat("dodge_height_px"))
+	var lift := roundf(f.lift_px())
 	body.position = Vector2(shake(), -lift)
 	visible = not f.gone
 	var flash: bool = f.flash_t > 0.0
-	body.modulate = Color(3.0, 3.0, 3.0) if flash else Color(1, 1, 1, 0.55 if f.state == "dodge" and f.invulnerable() else 1.0)
+	var see_through: bool = (f.state == "dodge" and f.invulnerable()) or f.state == "pounce"
+	body.modulate = Color(3.0, 3.0, 3.0) if flash else Color(1, 1, 1, 0.55 if see_through else 1.0)
 	_dist += (f.vel.length() if f.state not in ["down", "flee"] else _speed(f)) * dt
 	if cat != null:
 		cat.flip_h = f.facing < 0
@@ -93,6 +100,12 @@ func sync(dt: float) -> void:
 				cat.hold("run", 1)
 			"hitstun":
 				cat.hold("idle", 0)
+			"rake":
+				cat.hold("run", 2 if f.special_n % 2 == 1 else 1)
+			"pounce":
+				cat.hold("run", 2)
+			"land":
+				cat.hold("run", 1)
 			"down":
 				if _speed(f) > 0.0:
 					# Backing off: walking backwards, still facing the foe.
@@ -190,12 +203,38 @@ func _draw_fx() -> void:
 			var a: Vector2 = (c + off - along * half).round()
 			var b: Vector2 = (c + off + along * half * (2.0 * k - 1.0)).round()
 			fx.draw_line(a, b, col, 1.0, false)
+	_draw_special_fx(paper)
 	if show_meter and not f.meter_full() and not f.is_down():
 		var w := 16.0
 		var y := 3.0
 		fx.draw_rect(Rect2(-w / 2.0 - 1.0, y - 1.0, w + 2.0, 4.0), _color("ink"))
 		fx.draw_rect(Rect2(-w / 2.0, y, w, 2.0), Color(str(_pal.get("ui", {}).get("bar_back", "#3a3446"))))
 		fx.draw_rect(Rect2(-w / 2.0, y, floorf(w * f.meter), 2.0), Color(str(_pal.get("butterfly", ["#f6d25a"])[0])))
+
+
+## The specials' claw marks: a big set for each of the rake's strikes (for
+## a moment after it lands) and a wide one where a pounce lands.
+func _draw_special_fx(paper: Color) -> void:
+	var f = fighter
+	var since := -1.0
+	var r := 0.0
+	if f.state == "rake" and f.special_n > 0:
+		since = f.state_t - f.rake_strike_at(f.special_n - 1)
+		r = f.fstat("rake_radius")
+	elif f.state == "land":
+		since = f.state_t
+		r = f.fstat("pounce_radius")
+	if since < 0.0 or since > 0.1:
+		return
+	var c: Vector2 = (f.special_center() - f.pos).round() + Vector2(0, -6)
+	var along: Vector2 = f.aim.orthogonal()
+	# Alternate strikes slash the other way.
+	var tilt := 1.0 if f.special_n % 2 == 1 or f.state == "land" else -1.0
+	for i in 4:
+		var off: Vector2 = f.aim * float(i - 1.5) * 3.0
+		var a: Vector2 = (c + off - along * r * 0.9 + f.aim * tilt * 3.0).round()
+		var b: Vector2 = (c + off + along * r * 0.9 - f.aim * tilt * 3.0).round()
+		fx.draw_line(a, b, paper, 1.0, false)
 
 
 # --- Inspector: the fighter's numbers ("Fighter stats").
@@ -206,7 +245,9 @@ func _get_property_list() -> Array[Dictionary]:
 	for k: String in Fighter.STATS:
 		var d: Variant = Fighter.STATS[k]
 		var t := TYPE_FLOAT
-		if d is bool:
+		if d is String:
+			t = TYPE_STRING
+		elif d is bool:
 			t = TYPE_BOOL
 		elif d is int:
 			t = TYPE_INT
@@ -221,6 +262,8 @@ func _get(property: StringName) -> Variant:
 	if fighter == null or not Fighter.STATS.has(k):
 		return null
 	var v: Variant = fighter.stat(k)
+	if Fighter.STATS[k] is String:
+		return str(v)
 	if Fighter.STATS[k] is Array:
 		return Vector2(float(v[0]), float(v[1]))
 	if Fighter.STATS[k] is bool:

@@ -1,6 +1,8 @@
 {
-	"_note": "The combat sandbox (scripts/core/combat.gd, fighter.gd; screen scripts/view/combat_sandbox.gd; arena data/combat_arena.json). 'defaults' are every fighter's numbers (fighter.gd STATS lists them all), 'kinds' change them per kind, 'fighters' is the roster: id, kind, team (cats / foes: swipes only hurt the other team), control (player / ai / none), pos (feet, arena px), facing, enabled (in the fight at start; the sandbox's buttons switch them too). Each fighter's numbers are also exported on its node (Arena/Sorted/Fighter_<id>) for the remote Inspector. Seconds are _s, world pixels _px. Part B: 'seed' seeds the AI's RNG (reset() starts it over); 'brain' picks an AI fighter's brain (scripts/core/fighter_ai.gd: 'fox'); the fox's windup_s is its tell, active_s + lunge_px its bite, recover_s its opening, strike_range where it winds up, backoff_px / backoff_speed the step back, rest_min_s..rest_max_s the pause before the next approach, flee_below the share of its health at which it runs off the arena (the win). retreat_s / retreat_speed: how far a downed player backs off (the loss). Part C: Wick ('brain': 'ally') follows Fern follow_px behind (moving once follow_slack_px off), fights from a spot spot_px from the fox on the far side from Fern, swipes within strike_range at most every swipe_cooldown_s, each hit has interrupt_chance of cutting the fox's wind-up short, at low_health of his health he keeps keep_away_px away and stops attacking, and at 0 he walks to the arena's edge (retreat_s at retreat_speed) and sits out. Fern, Wick and the fox are the default roster.",
+	"_note": "The combat sandbox (scripts/core/combat.gd, fighter.gd; screen scripts/view/combat_sandbox.gd; arena data/combat_arena.json). 'defaults' are every fighter's numbers (fighter.gd STATS lists them all), 'kinds' change them per kind, 'fighters' is the roster: id, kind, team (cats / foes: swipes only hurt the other team), control (player / ai / none), pos (feet, arena px), facing, enabled (in the fight at start; the sandbox's buttons switch them too). Each fighter's numbers are also exported on its node (Arena/Sorted/Fighter_<id>) for the remote Inspector. Seconds are _s, world pixels _px. Part B: 'seed' seeds the AI's RNG (reset() starts it over); 'brain' picks an AI fighter's brain (scripts/core/fighter_ai.gd: 'fox'); the fox's windup_s is its tell, active_s + lunge_px its bite, recover_s its opening, strike_range where it winds up, backoff_px / backoff_speed the step back, rest_min_s..rest_max_s the pause before the next approach, flee_below the share of its health at which it runs off the arena (the win). retreat_s / retreat_speed: how far a downed player backs off (the loss). Part C: Wick ('brain': 'ally') follows Fern follow_px behind (moving once follow_slack_px off), fights from a spot spot_px from the fox on the far side from Fern, swipes within strike_range at most every swipe_cooldown_s, each hit has interrupt_chance of cutting the fox's wind-up short, at low_health of his health he keeps keep_away_px away and stops attacking, and at 0 he walks to the arena's edge (retreat_s at retreat_speed) and sits out. Fern, Wick and the fox are the default roster. Part D: 'gauge' is the team's special gauge: 'segments' (2), 'start' (segments at a reset), 'per_second' (a slow creep while there's a foe); each point of swipe damage a cat lands adds its gauge_per_damage of a segment (Fern the most, Wick a little; specials add nothing). special_1 / special_2 name the specials a fighter's actions cast (rake = Raking claws, pounce = Pounce), each costing special_cost segments. rake_*: rake_hits strikes of rake_damage over rake_s, standing still. pounce_*: a leap of up to pounce_range_px at the foe (landing pounce_gap_px short), invulnerable in the air for pounce_s, then a pounce_damage hit that cuts a wind-up short and pounce_recover_s standing. 'cutin_s': the cut-in hook, seconds the fight freezes before a special starts (0 = off).",
 	"seed": 7,
+	"gauge": {"segments": 2, "start": 0, "per_second": 0.01},
+	"cutin_s": 0,
 	"defaults": {
 		"max_health": 100,
 		"move_speed": 70,
@@ -52,11 +54,29 @@
 		"swipe_cooldown_s": 0,
 		"interrupt_chance": 0,
 		"low_health": 0,
-		"keep_away_px": 64
+		"keep_away_px": 64,
+		"gauge_per_damage": 0,
+		"special_1": "",
+		"special_2": "",
+		"special_cost": 1,
+		"rake_s": 0.8,
+		"rake_hits": 4,
+		"rake_damage": 7,
+		"rake_reach": 13,
+		"rake_radius": 13,
+		"rake_knock_px": 3,
+		"pounce_range_px": 80,
+		"pounce_gap_px": 20,
+		"pounce_s": 0.4,
+		"pounce_height_px": 10,
+		"pounce_damage": 24,
+		"pounce_radius": 16,
+		"pounce_knock_px": 16,
+		"pounce_recover_s": 0.35
 	},
 	"kinds": {
-		"fern": {"art": "fern"},
-		"wick": {"art": "wick", "brain": "ally", "max_health": 80, "swipe_damage": 3, "meter_refill_s": 1.4, "strike_range": 26, "spot_px": 22, "follow_px": 24, "follow_slack_px": 10, "swipe_cooldown_s": 1.6, "interrupt_chance": 0.25, "low_health": 0.3, "keep_away_px": 64, "retreat_s": 4.0, "retreat_speed": 45},
+		"fern": {"art": "fern", "gauge_per_damage": 0.025, "special_1": "rake", "special_2": "pounce"},
+		"wick": {"art": "wick", "brain": "ally", "gauge_per_damage": 0.02, "max_health": 80, "swipe_damage": 3, "meter_refill_s": 1.4, "strike_range": 26, "spot_px": 22, "follow_px": 24, "follow_slack_px": 10, "swipe_cooldown_s": 1.6, "interrupt_chance": 0.25, "low_health": 0.3, "keep_away_px": 64, "retreat_s": 4.0, "retreat_speed": 45},
 		"fox": {"art": "fox", "brain": "fox", "max_health": 160, "move_speed": 58, "footprint": [18, 6], "hurtbox": [30, 14], "swipe_damage": 14, "swipe_reach": 14, "swipe_radius": 11, "windup_s": 0.55, "aim_lock_s": 0.2, "active_s": 0.12, "lunge_px": 14, "recover_s": 0.65, "strike_range": 30, "backoff_px": 18, "backoff_speed": 45, "rest_min_s": 0.2, "rest_max_s": 0.7, "flee_below": 0.25, "flee_speed": 110, "hitstun_s": 0, "weight": 1.6},
 		"dummy": {"art": "dummy", "max_health": 200, "move_speed": 0, "footprint": [14, 5], "hurtbox": [16, 16], "swipe_damage": 0, "swipe_reach": 0, "dodge_px": 0, "hitstun_s": 0, "invuln_s": 0.2, "immortal": true, "anchored": true, "weight": 1.5}
 	},

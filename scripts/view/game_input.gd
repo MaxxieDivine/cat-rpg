@@ -15,7 +15,7 @@ const ACTIONS := {
 	"crouch": [KEY_C, KEY_CTRL],
 	"pounce": [KEY_SPACE, KEY_E],
 	# Combat (the combat sandbox): built on these actions, never on keys.
-	# special_1 / special_2 / command_wick come alive in Parts D / E.
+	# special_1 / special_2: Fern's specials (Part D); command_wick comes alive in Part E.
 	"swipe": [KEY_J, KEY_SPACE, KEY_ENTER],
 	"dodge": [KEY_K, KEY_SHIFT],
 	"special_1": [KEY_U],

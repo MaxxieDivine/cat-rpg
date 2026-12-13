@@ -1,20 +1,20 @@
 # Status
 
-Updated 2026-12-13 · main at `150aa57` (PR #36) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-13 · main at `603c4cd` (PR #37) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
 ## Now
-**Combat sandbox, Part D: the special gauge and Fern's specials.** Spec and handoff notes: `docs/milestones/combat-sandbox.md`.
+**Combat sandbox, Part E: commanding Wick** (the pause menu and his specials). Spec and handoff notes: `docs/milestones/combat-sandbox.md`.
 
 ## Next up
-1. Combat sandbox Part E (commanding Wick: the pause menu and his specials).
-2. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
-3. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project.
+1. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
+2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-13 | Combat sandbox D: one shared special gauge (2 segments; Fern's hits fill it most, Wick's a little, a slow creep over time) and Fern's specials for one segment each: Raking claws (U / pad Y / Rake button: 4 strikes, standing still) and Pounce (I / pad B / Pounce button: a leap at the fox, a heavy hit that cuts its bite's wind-up short). "Gauge not full" when it can't pay. Cut-in hook, off. 452 tests pass headless and with a display; desktop and phone screenshots checked | (this PR) | (new) |
 | 2026-12-13 | Combat sandbox C: Wick fights beside Fern on his own (follows, flanks the fox, weak swipes that can interrupt its bite, backs off when hurt, sits out at 0). 435 tests pass headless and with a display; phone screenshot checked | #37 | (new) |
 | 2026-12-11 | Wording: every line the player sees says tribe, tribemate and fresh-catch | #36 | (fix) |
 | 2026-12-08 | Combat sandbox B: the fox AI, flee / back-off endings | #34 | (new) |
@@ -49,6 +49,7 @@ Max played the fox fight: **fine as it is for now**, not urgent. Improvements fo
 
 ## Phone checks still open
 These sessions ended without seeing the build on a real phone. Max, tick off what you've already checked.
+- [ ] Combat sandbox D, specials: fill the gauge on the fox, try Rake in its opening and Pounce into its tell, and tap a dim button to see "Gauge not full"
 - [ ] Combat sandbox C, Wick as an ally (PR #37): play a few fights with Wick in
 - [x] Combat sandbox A and B (`3888eac`): played by Max, see above
 - [ ] Raid D (`93775d7`)
@@ -60,6 +61,7 @@ These sessions ended without seeing the build on a real phone. Max, tick off wha
 - [ ] Mobile readability pass (`3897468`)
 
 ## Decisions
+- 2026-12-13: Part D choices Max can change: one shared gauge (as the spec starts); the gauge fills by damage, so weak swipes fill less; specials fill nothing; Pounce interrupts the fox's wind-up and Fern can't be bitten mid-leap; a bite cuts the rake short; the cut-in hook is off.
 - 2026-12-11: Planning lives in the claude.ai project; status lives here. Build notes moved from CLAUDE.md to `docs/systems/`.
 - 2026-12-07: Combat is real-time with pause, not turn-based. The planning roadmap's Phase 5 still needs rewriting to match.
 - 2026-12-07: The introduction ends at the Gathering, where Larch gives Fern her warrior name. Four tribes: Flowing Streams (ours, Larch), Rustling Leaves (Storm), Flapping Wings (Moth), Stealthy Paws (Sleek).

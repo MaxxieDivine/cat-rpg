@@ -5,10 +5,17 @@
 - **Part A: done** (PR #32, merged and deployed, merge commit `85fc310`). The sandbox, fighter basics, Fern's move / swipe / dodge and the moss dummy. How it is built is in CLAUDE.md, "Combat sandbox".
 - **Part B: done.** The fox: `scripts/core/fighter_ai.gd` (its state machine), flee / back-off endings in `combat.gd` and `fighter.gd`, the end panel in `combat_sandbox.gd`, fox art (a recolour of Fern's sheets). How it is built is in CLAUDE.md, "Combat sandbox".
 - **Part C: done** (2026-12-13). Wick's ally AI: `fighter_ai.gd` `_ally()` (`"brain": "ally"`), Wick in the default roster. How it is built is in `docs/systems/combat.md`.
-- **Part D: next.** The special gauge and Fern's specials. Start here.
-- Part E: not started.
+- **Part D: done** (2026-12-13). The shared special gauge (2 segments) and Fern's Raking claws and Pounce, with a cut-in hook (off). How it is built is in `docs/systems/combat.md`.
+- **Part E: next.** Commanding Wick. Start here.
 
-### Notes for Part D (from building Part C)
+### Notes for Part E (from building Part D)
+- **The gauge is already shared:** `combat.gauge` (segments, `combat.segments`), `can_afford(f)` checks `special_cost` of a fighter, `fill_gauge()`. Wick's commands spend from the same gauge; give his kind `special_cost` (or a per-special cost) and grey his menu items with `can_afford(wick)`.
+- **Specials are fighter states:** `fighter.start_special(which, at, bounds, solids)` and the states `rake` / `pounce` / `land` in `fighter.gd`, hits dealt in `combat._resolve_specials()` with `_special_hit(... interrupts)`. Tackle can be a new state on the same pattern (run to the target, then a hit with a big `knock_px` and `interrupts` true); Distract a state that sets the fox's `last_hit_by` to "wick" every frame for a few seconds (its `pick_target()` already follows that).
+- **`special_1` / `special_2` are per-fighter stats** naming specials; `combat.special(slot)` only casts the *player's*. Part E needs a `command(id, which)` that casts on Wick (his AI must not cast on its own: `_ally()` still only swipes).
+- **Pausing:** `combat.is_frozen()` / `freeze_t` is the cut-in's full freeze of the core; the command menu can instead use the sandbox's `set_paused()` (stops `combat.step()`), as the Part C note says.
+- **Touch room:** the phone now has Rake above Dodge and Pounce above the paw; a Wick button needs a new slot (e.g. left of Rake, or in the top bar).
+
+### Notes for Part D (from building Part C, kept for reference)
 - **Gauge from hits:** every `hit` event names `by`; Fern's and Wick's hits can feed the gauge from there (Wick: `by == "wick"`). `fighter.last_hit` is the foe a fighter hit last.
 - **Wick never does more than swipe** on his own, as E4 wants: `_ally()` only ever calls `swipe()`. His specials (Part E) can be new AI states that the command menu starts.
 - **Interrupts already exist:** `fighter.interrupt()` (wind-up -> recovery) and the `interrupt` event. Tackle (E2) can reuse it; it is what Wick's `interrupt_chance` rolls today.
