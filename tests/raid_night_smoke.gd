@@ -152,6 +152,9 @@ func test_shove_by_touch_on_a_phone() -> void:
 		await _settle()
 		_save(await _screen(), "raid_night_clearing_phone")
 	var slate: Dictionary = g.world.npc_by_id("slate")
+	# Slate paces; held still so the screenshot below (slow under a display)
+	# can't let him walk out of reach before the paw press.
+	slate["wait"] = 99.0
 	g.world.player_pos = slate["pos"] + Vector2(-24, 4)
 	await _until(func() -> bool: return not g.message.visible, 4000)
 	await _frames(3)
@@ -167,6 +170,7 @@ func test_shove_by_touch_on_a_phone() -> void:
 	check_eq(g.goal_label.text, "Wake the tribe! (0 / 3)", "goal")
 	check(g.touch.visible, "touch controls back")
 	slate = g.world.npc_by_id("slate")
+	slate["wait"] = 99.0
 	g.world.player_pos = slate["pos"] + Vector2(-24, 4)
 	await _until(func() -> bool: return not g.message.visible, 4000)
 	await _frames(3)

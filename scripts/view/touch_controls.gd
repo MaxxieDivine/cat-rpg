@@ -16,13 +16,18 @@ extends Control
 ## Combat (`mode` "combat", the combat sandbox): the paw button swipes
 ## (claw marks on it; lit while the attack meter is full, `ready_swipe`) and
 ## a Dodge button sits left of it (dimmed while it cools down,
-## `ready_dodge`). No hunting buttons.
+## `ready_dodge`). No hunting buttons. Part D: the two specials sit above
+## them, `special_1` above Dodge and `special_2` above the paw (labels
+## `special_labels`), dimmed until the gauge holds a segment
+## (`ready_special`); a tap emits special_pressed(slot) either way, so the
+## sandbox can say why nothing happened.
 
 signal interact_pressed
 signal pounce_pressed
 signal eat_pressed
 signal crouch_toggled(on: bool)
 signal dodge_pressed
+signal special_pressed(slot: int)
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
 const GameStrings := preload("res://scripts/core/game_strings.gd")
@@ -93,7 +98,21 @@ var ready_dodge := true:
 			ready_dodge = v
 			queue_redraw()
 var crouch_center := Vector2.ZERO
+## Combat: the specials' button labels (slot 1, slot 2; "" hides one) and
+## whether the gauge can pay for them.
+var special_labels: Array[String] = ["", ""]:
+	set(v):
+		if v != special_labels:
+			special_labels = v
+			queue_redraw()
+var ready_special := false:
+	set(v):
+		if v != ready_special:
+			ready_special = v
+			queue_redraw()
 var pounce_center := Vector2.ZERO
+## Combat: special 1's button, above Dodge (special 2 uses the pounce slot).
+var special_1_center := Vector2.ZERO
 ## Which finger holds which extra button ("crouch", "pounce", "eat").
 var _held: Dictionary = {}
 
@@ -130,6 +149,7 @@ func layout(m) -> void:
 	button_center = Vector2(_safe.end.x - edge_margin - button_radius, _safe.end.y - edge_margin - button_radius)
 	crouch_center = button_center - Vector2(button_radius + button_gap + crouch_radius, 0)
 	pounce_center = button_center - Vector2(0, button_radius + button_gap + pounce_radius)
+	special_1_center = Vector2(crouch_center.x, pounce_center.y)
 	if _stick_finger == -1:
 		stick_base = stick_rest
 		stick_knob = stick_rest
@@ -143,6 +163,16 @@ func button_rect() -> Rect2:
 
 func crouch_rect() -> Rect2:
 	return Rect2(crouch_center - Vector2.ONE * crouch_radius, Vector2.ONE * crouch_radius * 2.0)
+
+
+## A special's button (combat, slot 1 or 2).
+func special_rect(slot: int) -> Rect2:
+	var ctr := special_1_center if slot == 1 else pounce_center
+	return Rect2(ctr - Vector2.ONE * pounce_radius, Vector2.ONE * pounce_radius * 2.0)
+
+
+func special_shown(slot: int) -> bool:
+	return mode == "combat" and special_labels.size() >= slot and special_labels[slot - 1] != ""
 
 
 ## The Pounce / Eat slot.
@@ -199,6 +229,10 @@ func _input(event: InputEvent) -> void:
 						eat_pressed.emit()
 					"dodge":
 						dodge_pressed.emit()
+					"special_1":
+						special_pressed.emit(1)
+					"special_2":
+						special_pressed.emit(2)
 				queue_redraw()
 			elif _button_finger == -1 and _hits_button(p):
 				_button_finger = event.index
@@ -236,7 +270,13 @@ func _extra_at(p: Vector2) -> String:
 	if _hits_button_core(p):
 		return ""
 	if mode == "combat":
-		return "dodge" if p.distance_to(crouch_center) <= crouch_radius + 8.0 else ""
+		if p.distance_to(crouch_center) <= crouch_radius + 8.0:
+			return "dodge"
+		for slot in [1, 2]:
+			var ctr := special_1_center if slot == 1 else pounce_center
+			if special_shown(slot) and p.distance_to(ctr) <= pounce_radius + 8.0:
+				return "special_%d" % slot
+		return ""
 	if hunt_buttons and p.distance_to(crouch_center) <= crouch_radius + 8.0:
 		return "crouch"
 	if p.distance_to(pounce_center) <= pounce_radius + 8.0:
@@ -319,6 +359,10 @@ func _draw_combat(pressed: bool) -> void:
 		var dx := (i - 1) * 9.0 * s
 		draw_line(button_center + Vector2(dx - 7.0 * s, 13.0 * s), button_center + Vector2(dx + 7.0 * s, -13.0 * s), ink, 4.0 * s, true)
 	_draw_button(crouch_center, crouch_radius, GameStrings.text("combat.dodge"), ready_dodge, _held.values().has("dodge"), false, not ready_dodge)
+	for slot in [1, 2]:
+		if special_shown(slot):
+			var ctr := special_1_center if slot == 1 else pounce_center
+			_draw_button(ctr, pounce_radius, special_labels[slot - 1], ready_special, _held.values().has("special_%d" % slot), false, not ready_special)
 
 
 ## A round labelled button: lit (warm yellow) when on / usable, dimmed
