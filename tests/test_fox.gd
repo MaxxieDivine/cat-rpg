@@ -15,7 +15,7 @@ func _arena():
 	return World.new(JsonData.load_dict("res://data/combat_arena.json"), JsonData.load_dict("res://data/tuning.json"))
 
 
-## Fern and the fox (the default 1v1), or with Wick too.
+## Fern and the fox alone (Part B's 1v1), or with Wick too.
 func _fight(wick := false):
 	var c = Combat.new({}, _arena())
 	c.enabled["fern"] = true
@@ -52,7 +52,7 @@ func test_the_fox_is_in_the_default_fight_with_its_numbers() -> void:
 	var c = Combat.new({}, _arena())
 	var fox = c.fighter("fox")
 	var kind: Dictionary = JsonData.load_dict(Combat.PATH)["kinds"]["fox"]
-	check(c.is_enabled("fox") and c.is_enabled("fern"), "a 1v1 by default")
+	check(c.is_enabled("fox") and c.is_enabled("fern"), "Fern and the fox are in by default")
 	check(not c.is_enabled("dummy"), "the dummy is out by default")
 	check_eq(fox.control, "ai", "the fox thinks for itself")
 	check_eq(str(fox.stat("brain")), "fox", "with the fox's brain")

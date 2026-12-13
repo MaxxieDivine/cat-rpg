@@ -15,7 +15,10 @@ extends "res://tests/test_base.gd"
 ##   swipe in the opening until it flees (its label shows every state), the
 ##   end panel, Enter = Again; by touch on a phone, lose: Fern backs off with
 ##   her line, the panel in the safe area, Again, Back to scene select; by
-##   gamepad, South = Again, East = Back.
+##   gamepad, South = Again, East = Back;
+## - Part C, Wick: in by default, his label goes from ENGAGE to SWIPE as he
+##   joins the fight, a lucky hit pops the interrupt word over the fox; with
+##   the fox switched out by touch he follows Fern (FOLLOW).
 ## With a display (--shots=<dir>) it saves screenshots (combat_*).
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
@@ -71,7 +74,8 @@ func test_scene_select_opens_the_sandbox_by_touch() -> void:
 		var fid: String = spec["id"]
 		check_eq(sb.combat.is_enabled(fid), bool(spec.get("enabled", true)), "%s in / out as the data says" % fid)
 		check_eq(sb.fighter_views[fid].visible, bool(spec.get("enabled", true)), "%s drawn only if in" % fid)
-	check(sb.combat.is_enabled("fox") and not sb.combat.is_enabled("dummy"), "a 1v1 with the fox by default (Part B)")
+	check(sb.combat.is_enabled("fox") and not sb.combat.is_enabled("dummy"), "the fox fight by default (Part B)")
+	check(sb.combat.is_enabled("wick") and sb.fighter_views["wick"].visible, "with Wick beside Fern (Part C)")
 	check(sb.touch.visible and sb.touch.mode == "combat", "combat touch controls")
 	check(not sb.world_view.player.visible, "the overworld Fern is hidden")
 	check(sb.labels["fox"].visible, "labels on")
@@ -398,6 +402,44 @@ func test_gamepad_again_and_back_on_the_end_panel() -> void:
 	_pad(JOY_BUTTON_B)
 	await _frames(3)
 	check(app.sandbox == null, "East: Back")
+	_close(app)
+
+
+func test_wick_joins_the_fight_and_follows_with_the_fox_out() -> void:
+	var app: Control = await _app(TARGET_PHONE)
+	app.open_screen("combat_sandbox")
+	await _frames(3)
+	var sb: Control = app.sandbox
+	var c = sb.combat
+	var wick = c.fighter("wick")
+	var fox = c.fighter("fox")
+	check(c.is_enabled("wick") and sb.buttons["fighter_wick"].button_pressed, "Wick is in, his button lit")
+	# Every hit of his interrupts, so the word shows quickly.
+	wick.stats["interrupt_chance"] = 1.0
+	var seen: Array = []
+	var flinch := false
+	var until := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < until and not (flinch and seen.has("SWIPE")):
+		var l: Label = sb.labels["wick"]
+		if l.visible and wick.ai_state != "" and l.text.contains(wick.ai_state) and (seen.is_empty() or seen[-1] != wick.ai_state):
+			seen.append(wick.ai_state)
+		for n in sb.numbers:
+			if n["label"].text == _s("combat.interrupt"):
+				flinch = true
+		if seen.has("SWIPE") and not flinch and fox.health < fox.max_health() * 0.5:
+			break
+		await tree.process_frame
+	check(seen.has("ENGAGE") and seen.has("SWIPE"), "his label shows him joining in and swiping (%s)" % [seen])
+	check(fox.last_hit_by != "", "the fox has been hit")
+	check(flinch, "a hit in the fox's wind-up pops '%s'" % _s("combat.interrupt"))
+	await _shot(app, "combat_wick_phone")
+	# The fox out: Wick follows Fern.
+	await _tap_button(app, _center(sb.buttons["fighter_fox"]))
+	await _frames(2)
+	check(not c.is_enabled("fox"), "the fox is out")
+	await _until(func() -> bool: return wick.ai_state == "FOLLOW", 2000)
+	check_eq(wick.ai_state, "FOLLOW", "Wick follows")
+	check(sb.labels["wick"].text.contains("FOLLOW"), "his label says so")
 	_close(app)
 
 
