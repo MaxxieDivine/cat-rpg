@@ -14,7 +14,7 @@ This is the one place that says what's built and what's next. Every PR updates i
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
-| 2026-12-13 | Combat sandbox D: one shared special gauge (2 segments; Fern's hits fill it most, Wick's a little, a slow creep over time) and Fern's specials for one segment each: Raking claws (U / pad Y / Rake button: 4 strikes, standing still) and Pounce (I / pad B / Pounce button: a leap at the fox, a heavy hit that cuts its bite's wind-up short). "Gauge not full" when it can't pay. Cut-in hook, off. 452 tests pass headless and with a display; desktop and phone screenshots checked | (this PR) | (new) |
+| 2026-12-13 | Combat sandbox D: one shared special gauge (2 segments; Fern's hits fill it most, Wick's a little, a slow creep over time) and Fern's specials for one segment each: Raking claws (U / pad Y / Rake button: 4 strikes, standing still) and Pounce (I / pad B / Pounce button: a leap at the fox, a heavy hit that cuts its bite's wind-up short). "Gauge not full" when it can't pay. Cut-in hook, off. 452 tests pass headless and with a display; desktop and phone screenshots checked | #39 | (new) |
 | 2026-12-13 | Combat sandbox C: Wick fights beside Fern on his own (follows, flanks the fox, weak swipes that can interrupt its bite, backs off when hurt, sits out at 0). 435 tests pass headless and with a display; phone screenshot checked | #37 | (new) |
 | 2026-12-11 | Wording: every line the player sees says tribe, tribemate and fresh-catch | #36 | (fix) |
 | 2026-12-08 | Combat sandbox B: the fox AI, flee / back-off endings | #34 | (new) |
