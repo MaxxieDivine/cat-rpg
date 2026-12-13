@@ -12,20 +12,23 @@ extends RefCounted
 ## isn't in the fight; set_enabled() switches one on / off and resets.
 ##
 ## AI fighters (control "ai") are moved by scripts/core/fighter_ai.gd (Part
-## B: the fox), with the fight's seeded RNG (data "seed"; reset() reseeds it,
-## so every fight from a reset plays out the same for the same inputs).
+## B: the fox; Part C: Wick, the player's ally), with the fight's seeded
+## RNG (data "seed"; reset() reseeds it, so every fight from a reset plays
+## out the same for the same inputs).
 ##
 ## The fight ends (Part B) when the player is down ("lose": she backs off a
 ## few steps away from the foes) or every AI foe has fled ("win": at its
 ## `flee_below` it runs off the arena's edge, through the bushes, and is
-## `gone` once `FLED_PX` past it). After the end the player takes no more
-## orders; `outcome` says how it went until reset().
+## `gone` once `FLED_PX` past it). An ally going down doesn't end it: he
+## sits out at the arena's edge (Part C). After the end the player takes no
+## more orders; `outcome` says how it went until reset().
 ##
 ## Events: {"type": "swipe", "id", "full"} (a swipe's active frames start),
 ## {"type": "hit", "by", "id", "damage", "full", "pos", "reset"} (reset: the
 ## dummy went back to full), {"type": "dodge", "id"}, {"type": "down", "id"},
 ## {"type": "flee", "id"} (starts running), {"type": "fled", "id"} (off the
-## arena), {"type": "end", "outcome": "win" / "lose"}.
+## arena), {"type": "end", "outcome": "win" / "lose"}, {"type": "interrupt",
+## "by", "id"} (Part C: an ally's hit cut the target's wind-up short).
 
 const Fighter := preload("res://scripts/core/fighter.gd")
 const FighterAI := preload("res://scripts/core/fighter_ai.gd")
@@ -235,9 +238,15 @@ func _resolve_hits(all: Array, events: Array[Dictionary]) -> void:
 				dir = a.aim
 			if not t.take_hit(dmg, dir, a.id):
 				continue
+			a.last_hit = t.id
 			events.append({"type": "hit", "by": a.id, "id": t.id, "damage": dmg,
 				"full": a.swing_meter >= 1.0, "pos": t.pos,
 				"reset": t.health > before})
+			# Part C: an ally's lucky hit cuts a wind-up short (rolled only
+			# for swipes that can, so other fights keep their dice).
+			var chance: float = a.fstat("interrupt_chance")
+			if t.state == "windup" and chance > 0.0 and rng.randf() < chance and t.interrupt():
+				events.append({"type": "interrupt", "by": a.id, "id": t.id})
 			if t.is_down():
 				events.append({"type": "down", "id": t.id})
 			elif t.state == "flee":

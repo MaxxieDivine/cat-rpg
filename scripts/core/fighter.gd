@@ -6,7 +6,8 @@ extends RefCounted
 ## States: "idle" / "move", "windup" -> "active" -> "recover" (a swipe; it
 ## only hurts during "active"), "dodge" (a hop with invulnerable frames),
 ## "hitstun" (hit: no control), "down" (0 health; not dead: the player
-## backs off along `retreat_dir` for `retreat_s`, then lies low), "flee" (an
+## backs off along `retreat_dir` for `retreat_s`, then lies low; an ally
+## walks to the arena's edge the same way and sits out, Part C), "flee" (an
 ## AI fighter at `flee_below` of its health: it runs off the arena's edge,
 ## can't be hit, and is `gone` once out of sight; Part B).
 ##
@@ -51,7 +52,7 @@ const STATS := {
 	"immortal": false,
 	"anchored": false,
 	"home_speed": 20.0,
-	# Part B, the AI (scripts/core/fighter_ai.gd). "brain": "" = none, "fox".
+	# Part B, the AI (scripts/core/fighter_ai.gd). "brain": "" = none, "fox", "ally".
 	"brain": "",
 	"strike_range": 30.0,
 	"aim_lock_s": 0.2,
@@ -64,6 +65,19 @@ const STATS := {
 	"flee_speed": 110.0,
 	"retreat_s": 1.0,
 	"retreat_speed": 24.0,
+	# Part C, an ally ("brain": "ally": Wick). He stays `follow_px` behind the
+	# player (moving again once `follow_slack_px` off), stands `spot_px` from
+	# his foe on the far side from the player, swipes when within
+	# `strike_range`, at most every `swipe_cooldown_s`, and each hit has
+	# `interrupt_chance` of cutting a foe's wind-up short. At `low_health` of
+	# his health he keeps `keep_away_px` from foes and stops attacking.
+	"follow_px": 24.0,
+	"follow_slack_px": 10.0,
+	"spot_px": 22.0,
+	"swipe_cooldown_s": 0.0,
+	"interrupt_chance": 0.0,
+	"low_health": 0.0,
+	"keep_away_px": 64.0,
 }
 
 var id := ""
@@ -109,6 +123,10 @@ var buffer_t := 0.0
 var ai_state := ""
 ## The last fighter that hit this one (the fox's target choice, Part B).
 var last_hit_by := ""
+## The last fighter this one hit (the player's target, for her ally, Part C).
+var last_hit := ""
+## An ally's swipe cooldown (seconds left; fighter_ai.gd, Part C).
+var ai_cd := 0.0
 ## The AI's target (a fighter id, "" = none) and its clock (fighter_ai.gd).
 var target := ""
 var ai_t := 0.0
@@ -156,6 +174,8 @@ func reset() -> void:
 	buffered = ""
 	buffer_t = 0.0
 	last_hit_by = ""
+	last_hit = ""
+	ai_cd = 0.0
 	target = ""
 	ai_t = 0.0
 	ai_wait = 0.0
@@ -311,6 +331,15 @@ func take_hit(damage: int, dir: Vector2, by: String) -> bool:
 		return true
 	if fstat("hitstun_s") > 0.0 and control != "none":
 		_enter("hitstun")
+	return true
+
+
+## Cuts a wind-up short: straight into the recovery (an ally's lucky hit,
+## Part C). True if there was a wind-up to cut.
+func interrupt() -> bool:
+	if state != "windup":
+		return false
+	_enter("recover")
 	return true
 
 
