@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 · main at `aefff67` (PR #38) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-17 · main at `e20895f` (PR #39) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
@@ -9,11 +9,12 @@ This is the one place that says what's built and what's next. Every PR updates i
 
 ## Next up
 1. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
-2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Violet, Fern's warrior name, the Vex reveal. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
+2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Fern's warrior name, the Vex reveal. Violet is built but not placed: add her NPC entry where Fern meets her on the trip. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-17 | Violet, Fern's friend from the Tribe of Rustling Leaves: lilac recolour of Wick (idle, walk, meow), soft muffled voice, bond, `talked_violet`, first conversation (met on the way to the Gathering). Not placed in any area yet; placeholder portrait until Max paints one. First cat made with the add-a-cat skill. Tests pass headless; screenshots checked with her placed in camp for a local check only | (this PR) | 2.19 (part) |
 | 2026-12-13 | Combat sandbox D: one shared special gauge (2 segments; Fern's hits fill it most, Wick's a little, a slow creep over time) and Fern's specials for one segment each: Raking claws (U / pad Y / Rake button: 4 strikes, standing still) and Pounce (I / pad B / Pounce button: a leap at the fox, a heavy hit that cuts its bite's wind-up short). "Gauge not full" when it can't pay. Cut-in hook, off. Also fixes the night raid touch test, which failed now and then with a display because Slate could pace out of reach during its screenshot. 452 tests pass headless and with a display; desktop and phone screenshots checked | #39 | (new) |
 | 2026-12-13 | Combat sandbox C: Wick fights beside Fern on his own (follows, flanks the fox, weak swipes that can interrupt its bite, backs off when hurt, sits out at 0). 435 tests pass headless and with a display; phone screenshot checked | #37 | (new) |
 | 2026-12-11 | Wording: every line the player sees says tribe, tribemate and fresh-catch | #36 | (fix) |
@@ -49,6 +50,7 @@ Max played the fox fight: **fine as it is for now**, not urgent. Improvements fo
 
 ## Phone checks still open
 These sessions ended without seeing the build on a real phone. Max, tick off what you've already checked.
+- [ ] Violet: nothing to see in the game yet; check her look, name plate and voice on a phone once she's placed on the trip
 - [ ] Combat sandbox D, specials: fill the gauge on the fox, try Rake in its opening and Pounce into its tell, and tap a dim button to see "Gauge not full"
 - [ ] Combat sandbox C, Wick as an ally (PR #37): play a few fights with Wick in
 - [x] Combat sandbox A and B (`3888eac`): played by Max, see above
@@ -61,6 +63,7 @@ These sessions ended without seeing the build on a real phone. Max, tick off wha
 - [ ] Mobile readability pass (`3897468`)
 
 ## Decisions
+- 2026-12-17: Fern meets Violet on the way to the Gathering (not on a border patrol), then again in the Great Hollow. Where on the trip is part of the trip plan. Her voice blips are soft and muffled.
 - 2026-12-13: Part D choices Max can change: one shared gauge (as the spec starts); the gauge fills by damage, so weak swipes fill less; specials fill nothing; Pounce interrupts the fox's wind-up and Fern can't be bitten mid-leap; a bite cuts the rake short; the cut-in hook is off.
 - 2026-12-11: Planning lives in the claude.ai project; status lives here. Build notes moved from CLAUDE.md to `docs/systems/`.
 - 2026-12-07: Combat is real-time with pause, not turn-based. The planning roadmap's Phase 5 still needs rewriting to match.

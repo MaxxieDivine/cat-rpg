@@ -50,6 +50,11 @@
 			"walk": {"file": "Walk", "stride_px": 3},
 			"meow": {"file": "Meow", "fps": 8, "loops": 1}
 		}},
+		"violet": {"recolor": {"from": "wick", "map": {"#d5d5d5": "#cbb4cf", "#c2c2c2": "#b69cbb", "#836d67": "#85688c", "#716f6f": "#745a7c", "#625956": "#56425e", "#5d5b5b": "#614c69", "#554c48": "#423248", "#267792": "#e0a030"}}, "fidget_after_s": 6.0, "fidgets": ["meow"], "anims": {
+			"idle": {"file": "Idle", "fps": 7},
+			"walk": {"file": "Walk", "stride_px": 3},
+			"meow": {"file": "Meow", "fps": 8, "loops": 1}
+		}},
 		"rook": {"recolor": {"from": "bram", "map": {"#1d2020": "#c4c0cc", "#2d3131": "#e4e0e8", "#3c4141": "#f6f4f8", "#171919": "#7c7884"}}, "fidget_after_s": 5.0, "fidgets": ["lick", "itch"], "anims": {
 			"sit": {"file": "Sitting", "fps": 1},
 			"lick": {"file": "Licking 1", "fps": 6, "loops": 2},

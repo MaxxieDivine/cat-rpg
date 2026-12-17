@@ -15,7 +15,7 @@ var convs: Dictionary = {}
 func before_each() -> void:
 	state = GameState.new()
 	d = Dialogue.new(state)
-	for id in ["bram", "sorrel", "wick"]:
+	for id in ["bram", "sorrel", "wick", "violet"]:
 		convs[id] = JsonData.load_dict("res://data/dialogue/%s.json" % id)
 
 
@@ -204,3 +204,21 @@ func test_any_order() -> void:
 			_play(id, [0, 0])
 		for id: String in order:
 			check_eq(state.get_flag("talked_" + id), true, "%s talked after order %s" % [id, order])
+
+
+# --- Violet (Tribe of Rustling Leaves; not placed in an area yet)
+
+
+func test_violet_warm_answer_starts_a_bond() -> void:
+	var seen := _play("violet", [0])
+	check_eq(seen, ["hey", "first", "fern_first", "stick", "save_spot"] as Array[String], "Violet: warm path")
+	check_eq(state.bond("violet"), 1, "Violet: telling her your name starts a bond")
+	check_eq(state.get_flag("talked_violet"), true, "Violet: talked_violet set on the last line")
+	check_eq(_play("violet"), ["repeat"] as Array[String], "Violet: short repeat line afterwards")
+
+
+func test_violet_hushed_answer_keeps_the_bond_at_zero() -> void:
+	var seen := _play("violet", [1])
+	check_eq(seen, ["hey", "first", "fern_shh", "serious", "save_spot"] as Array[String], "Violet: hushed path")
+	check_eq(state.bond("violet"), 0, "Violet: no bond for shushing her")
+	check_eq(state.get_flag("talked_violet"), true, "Violet: talked_violet set either way")

@@ -3,6 +3,7 @@
 		"talked_bram": {"type": "bool"},
 		"talked_sorrel": {"type": "bool"},
 		"talked_wick": {"type": "bool"},
+		"talked_violet": {"type": "bool"},
 		"bram_reply": {"type": "string", "values": ["eager", "nervous"]},
 		"vole": {"type": "string", "values": ["kept", "shared"]},
 		"sorrel_thanked": {"type": "bool"},
@@ -35,6 +36,6 @@
 		"fixed_leader": {"type": "bool"}
 	},
 	"text_vars": {"patrol_mates": "your tribemates"},
-	"bonds": ["bram", "sorrel", "wick"],
+	"bonds": ["bram", "sorrel", "wick", "violet"],
 	"expressions": ["neutral", "happy", "sad", "annoyed"]
 }
