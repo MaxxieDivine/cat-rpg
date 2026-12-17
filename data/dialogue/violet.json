@@ -1,0 +1,21 @@
+{
+	"_note": "Violet, an apprentice of the Tribe of Rustling Leaves. First met on the way to the Gathering (where on the trip is still open), then she waves Fern over in the Great Hollow. Not placed in any area yet.",
+	"start": "start",
+	"nodes": {
+		"start": {"branch": [
+			{"if": {"talked_violet": true}, "next": "repeat"},
+			{"next": "hey"}
+		]},
+		"hey": {"speaker": "violet", "expression": "happy", "text": "Hey! You, with the river cats!", "next": "first"},
+		"first": {"speaker": "violet", "expression": "happy", "text": "I'm Violet, Rustling Leaves. Is this your first Gathering?", "choices": [
+			{"text": "It is. I'm {player_name}.", "next": "fern_first", "bond": {"violet": 1}},
+			{"text": "Shh. We're nearly there.", "next": "fern_shh"}
+		]},
+		"fern_first": {"speaker": "fern", "expression": "happy", "text": "It is. I'm {player_name}.", "next": "stick"},
+		"stick": {"speaker": "violet", "expression": "happy", "text": "Then stick with me. I know all the best spots.", "next": "save_spot"},
+		"fern_shh": {"speaker": "fern", "expression": "neutral", "text": "Shh. We're nearly there.", "next": "serious"},
+		"serious": {"speaker": "violet", "expression": "neutral", "text": "Ooh, a serious one. I like that.", "next": "save_spot"},
+		"save_spot": {"speaker": "violet", "expression": "happy", "text": "Find me in the hollow. I'll save you a spot!", "set": {"talked_violet": true}, "end": true},
+		"repeat": {"speaker": "violet", "expression": "happy", "text": "Nearly there! Can you hear them all?", "end": true}
+	}
+}
