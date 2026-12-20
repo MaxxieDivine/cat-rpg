@@ -93,7 +93,8 @@ extends Control
 ## prisoner den is Part A's placeholder ("To be continued").
 ##
 ## Scene select (app.gd, scene_select.gd): jump_to() starts a new game and
-## sets up a story point from data/scene_select.json.
+## sets up a story point from data/scene_select.json. The gallery's area
+## tiles (gallery.gd) use visit_area(): a new game in that area, no flags.
 ##
 ## Time of day (scripts/core/day_cycle.gd): after the last of the three
 ## conversations, afternoon turns to dusk and night; the world view, the
@@ -355,6 +356,21 @@ func jump_to(id: String) -> bool:
 	if p.is_empty() or not areas.has(str(p.get("area", ""))):
 		push_warning("game: no scene preset '%s'" % id)
 		return false
+	return _start_at(p)
+
+
+## The gallery (gallery.gd): a new game standing in area `id` at its start
+## spot, with no story flags. False if there is no such area.
+func visit_area(id: String) -> bool:
+	if not areas.has(id):
+		push_warning("game: no area '%s'" % id)
+		return false
+	return _start_at({"area": id, "spawn": "start"})
+
+
+## A new game set up from a resolved scene preset (or the gallery's
+## {"area", "spawn"}).
+func _start_at(p: Dictionary) -> bool:
 	_new_game_state()
 	ScenePresets.apply_flags(p, GameState.state)
 	var nd: Dictionary = p.get("needs", {})
