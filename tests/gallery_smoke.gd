@@ -232,6 +232,42 @@ func test_small_phone_tiles_fit() -> void:
 	_close(app)
 
 
+func test_pages_when_tiles_dont_fit() -> void:
+	var app: Control = await _gallery(SMALL_PHONE)
+	var g: Control = app.gallery
+	g.show_tab("cats")
+	# Many more cats than fit: the same list four times over.
+	var many: Array[Dictionary] = []
+	for i in 4:
+		many.append_array(g.cat_list)
+	g.cat_list = many
+	g.show_page(0)
+	await _frames(1)
+	check(g.pages > 1, "more than one page")
+	check(g.prev_button.visible and g.next_button.visible and g.page_label.visible, "Previous / page / Next show")
+	check(g.prev_button.disabled and not g.next_button.disabled, "on the first page only Next works")
+	check_eq(g.page_label.text, "1 / %d" % g.pages, "page 1 of N")
+	_check_tiles(app, g, "small phone page 1")
+	for b: Button in [g.prev_button, g.next_button]:
+		check(b.size.y >= 48.0 and app.metrics.safe_rect.grow(0.5).encloses(Rect2(b.position, b.size)), "%s thumb-sized in the safe area" % b.name)
+	var seen: int = g.tiles.size()
+	await _tap_button(app, _center(g.next_button))
+	await _frames(1)
+	check_eq(g.page, 1, "Next: page 2")
+	_check_tiles(app, g, "small phone page 2")
+	while g.page < g.pages - 1:
+		seen += g.tiles.size()
+		g.show_page(g.page + 1)
+		await _frames(1)
+	seen += g.tiles.size()
+	check_eq(seen, many.size(), "every tile on some page")
+	check(g.next_button.disabled, "last page: Next is off")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	check_eq(g.page, g.pages - 2, "left shoulder: back a page")
+	await _shot(app, "gallery_small_phone_pages")
+	_close(app)
+
+
 func test_area_pictures_are_drawn() -> void:
 	if is_headless():
 		return

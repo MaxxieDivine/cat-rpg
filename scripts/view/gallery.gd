@@ -509,7 +509,9 @@ func hear_voice() -> void:
 # --- Layout --------------------------------------------------------------
 
 ## The tile grid for this tab in the space between the header and footer:
-## {"rect", "cols", "rows", "tile" (size), "footer" (pages needed)}.
+## {"rect", "cols", "rows", "tile" (size), "footer" (pages needed)}. The
+## biggest tiles that fit every item on one page; when even the smallest
+## don't, as many as fit, on pages.
 func _grid() -> Dictionary:
 	if metrics == null:
 		return {"rect": Rect2(), "cols": 1, "rows": 1, "tile": Vector2.ZERO, "footer": false}
@@ -519,24 +521,26 @@ func _grid() -> Dictionary:
 	var top := safe.position.y + inset * 0.5 + tall + GAP + 4.0
 	var left := safe.position.x + inset
 	var w := safe.size.x - inset * 2.0
-	var n := items().size()
-	var out := {}
-	for footer in [false, true]:
-		var bottom := safe.end.y - inset * 0.5 - ((tall + GAP) if footer else 0.0)
-		var h := maxf(tall, bottom - top)
-		var min_w := AREA_TILE_MIN if tab == "areas" else CAT_TILE_MIN
-		var cols := clampi(int((w + GAP) / (min_w + GAP)), 1, 5)
+	var n := maxi(1, items().size())
+	var min_w := AREA_TILE_MIN if tab == "areas" else CAT_TILE_MIN
+	var ratio := 0.45 if tab == "areas" else 0.75
+	var max_cols := clampi(int((w + GAP) / (min_w + GAP)), 1, 5)
+	# Everything on one page, as big as it gets.
+	var h := maxf(tall, safe.end.y - inset * 0.5 - top)
+	for cols in range(1, max_cols + 1):
 		var tw := (w - GAP * (cols - 1)) / cols
-		var ratio := 0.45 if tab == "areas" else 0.75
 		var th := maxf(tall + NAME_H, tw * ratio + NAME_H)
-		var rows := maxi(1, int((h + GAP) / (th + GAP)))
-		th = minf(th, (h - GAP * (rows - 1)) / rows) if rows == 1 else th
-		# Spread spare height over the rows (no gap left at the bottom).
-		th = maxf(th, minf((h - GAP * (rows - 1)) / rows, th * 1.25))
-		out = {"rect": Rect2(left, top, w, h), "cols": cols, "rows": rows, "tile": Vector2(tw, th), "footer": footer}
-		if n <= cols * rows:
-			break
-	return out
+		var rows := ceili(float(n) / cols)
+		if rows * th + (rows - 1) * GAP <= h:
+			return {"rect": Rect2(left, top, w, h), "cols": cols, "rows": rows, "tile": Vector2(tw, th), "footer": false}
+	# Pages: the smallest tiles, a footer for Previous / Next.
+	h = maxf(tall, safe.end.y - inset * 0.5 - tall - GAP - top)
+	var tw := (w - GAP * (max_cols - 1)) / max_cols
+	var th := maxf(tall + NAME_H, tw * ratio + NAME_H)
+	var rows := maxi(1, int((h + GAP) / (th + GAP)))
+	if rows == 1:
+		th = minf(th, h)
+	return {"rect": Rect2(left, top, w, h), "cols": max_cols, "rows": rows, "tile": Vector2(tw, th), "footer": true}
 
 
 func layout(m) -> void:
