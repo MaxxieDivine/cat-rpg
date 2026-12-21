@@ -21,6 +21,9 @@ const PAINTED := {
 	"trunk": ["trunk", 12, 26],
 	"rock_big": ["rock", 16, 11, 31],
 	"rock_small": ["rock", 9, 7, 32],
+	"stepping_stone": ["stepping_stone", 18, 10, 33],
+	"gravel_bar": ["gravel_bar", 36, 16, 34],
+	"catmint": ["catmint"],
 	"log": ["log_art", 24, 9],
 	"pond": ["pond", 88, 42, 41],
 	"tall_grass": ["tall_grass", 9, 12, 51],
@@ -104,6 +107,7 @@ const GROUNDS := {
 	"ground_hunting_2": "res://data/hunting_grounds_2.json",
 	"ground_rogue_camp": "res://data/rogue_camp.json",
 	"ground_arena": "res://data/combat_arena.json",
+	"ground_river_crossing": "res://data/river_crossing.json",
 }
 
 const SPRITES := {

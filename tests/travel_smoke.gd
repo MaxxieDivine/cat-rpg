@@ -129,6 +129,66 @@ func test_walk_to_hunting_grounds_2_and_back() -> void:
 	_close(app)
 
 
+func test_river_crossing_preset() -> void:
+	for cfg: Array in [DESKTOP, TARGET_PHONE]:
+		var app: Control = await _start(cfg)
+		var g: Control = app.game
+		_freeze_needs(60, 60)
+		check(g.jump_to("river_crossing"), "%s: the River crossing (test) preset loads" % cfg[0])
+		await _wait_travel(g)
+		await _frames(2)
+		var w = g.world
+		check_eq(w.id, "river_crossing", "in the river crossing")
+		check(w.stones != null and g.world_view.stone_nodes.size() == w.stones.list.size(), "every stone is drawn")
+		_check_camera(g)
+		if not is_headless():
+			await _settle()
+			_save(await _screen(), "river_arrive_%s" % cfg[0])
+		# By the south bank stone, pushing towards the water: the first stone
+		# takes focus (ring under it, paw over it).
+		w.player_pos = w.stones.by_id("south_bank")["pos"] + Vector2(0, 6)
+		Input.action_press("move_up")
+		await _frames(4)
+		Input.action_release("move_up")
+		await _frames(2)
+		check_eq(w.focus_id, w.STONE_PREFIX + "s1", "the first stone takes focus")
+		check(g.world_view.hop_ring.visible and g.world_view.paw.visible, "its ring and the paw prompt show")
+		if not is_headless():
+			await _settle()
+			_save(await _screen(), "river_aim_%s" % cfg[0])
+		for id in ["s1", "s2", "fork", "w1", "w2", "gravel_bar"]:
+			await _hop(g, id)
+		check_eq(w.stones.perch, "gravel_bar", "on the gravel bar")
+		check(bool(GameState.get_flag("found_catmint")), "the catmint is found (flag)")
+		check(not g.world_view.find_nodes["catmint"].visible, "and gone from the bar")
+		if not is_headless():
+			await _frames(20)
+			_save(await _screen(), "river_found_%s" % cfg[0])
+		for id in ["w2", "w1", "fork", "s3", "s4", "s5", "north_bank"]:
+			await _hop(g, id)
+		check_eq(w.stones.perch, "", "across: on the north bank")
+		check(w.player_pos.y < w.stream_y(w.player_pos.x), "north of the river")
+		if not is_headless():
+			await _settle()
+			_save(await _screen(), "river_across_%s" % cfg[0])
+		_close(app)
+
+
+## Aims at stone `id` and presses interact; waits for the landing.
+func _hop(g: Control, id: String) -> void:
+	var w = g.world
+	w.aim = (w.stones.by_id(id)["pos"] - w.player_pos).normalized()
+	await _frames(2)
+	if not check_eq(w.focus_id, w.STONE_PREFIX + id, "aiming at %s offers it" % id):
+		return
+	g.interact()
+	for i in 90:
+		await _frames(1)
+		if not w.is_leaping():
+			break
+	check(w.player_pos.distance_to(w.stones.by_id(id)["pos"]) < 0.01, "landed on %s" % id)
+
+
 func test_walk_to_the_hunting_grounds_by_joystick() -> void:
 	var app: Control = await _start(TARGET_PHONE)
 	var g: Control = app.game

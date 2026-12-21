@@ -66,6 +66,13 @@ extends RefCounted
 ## "inside" and "nest" spawns, nests, the "Your nest." spot, decor slots
 ## (`interior` keeps the whole layout for the view). apply_interior()
 ## rebuilds it from new settings (the den_interior.gd Inspector exports).
+##
+## Stepping stones (the river crossing): a layout's `stones` (see
+## scripts/core/stones.gd) are hop spots across a stream. The stone a hop
+## would reach takes focus (STONE_PREFIX + id, kind "stone") when Fern stands
+## on a stone or by a bank stone and aims at it (`aim`, the last way the stick
+## pushed); interact hops there with the pounce leap. On a water stone the
+## stick only aims. Landing on a stone with a "find" gives a "found" event.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const CampDamage := preload("res://scripts/core/camp_damage.gd")
@@ -73,6 +80,7 @@ const Hunt := preload("res://scripts/core/hunt.gd")
 const HuntTuning := preload("res://scripts/core/hunt_tuning.gd")
 const PlayerState := preload("res://scripts/core/player_state.gd")
 const DenLayout := preload("res://scripts/core/den_layout.gd")
+const Stones := preload("res://scripts/core/stones.gd")
 ## What Fern carries after a catch (player_state.carried_item).
 const MOUSE := "mouse"
 const WORLD_PATH := "res://data/world.json"
@@ -189,8 +197,14 @@ var hunt_tuning = HuntTuning.new()
 var player_state = PlayerState.new()
 ## Crouched (stalking) this frame.
 var crouching := false
-## The leap of a pounce: {"from", "to", "t", "mouse"} or {}.
+## The leap of a pounce: {"from", "to", "t", "mouse"} or {}; a hop has
+## "stone" (its target), "dur" and "height" in place of "mouse".
 var leap: Dictionary = {}
+## Stepping stones (null without "stones" in the layout).
+var stones = null
+const STONE_PREFIX := "stone:"
+## The way Fern last aimed (the last stick direction): hops go that way.
+var aim := Vector2.RIGHT
 var _hunt_filled := false
 ## Named places Fern can appear: name -> {"pos", "facing"}. "start" is
 ## world.json's player.start.
@@ -354,6 +368,8 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 		drink_radius = float(pd.get("drink_radius", drink_radius))
 		_prop_solids.append(pond["rect"])
 	_load_stream(w.get("stream", {}), w.get("territory", {}))
+	if w.has("stones"):
+		stones = Stones.new(w["stones"], t.get("hop", {}))
 	var fc: Dictionary = w.get("fresh_catch", {})
 	if not fc.is_empty():
 		var fpos := _vec(fc.get("pos", [0, 0]))
@@ -988,6 +1004,20 @@ func step(dt: float, move: Vector2, run: bool, crouch: bool = false) -> Array[Di
 		move = Vector2.ZERO
 		run = false
 	crouching = (crouch or hiding) and not is_talking()
+	if move.length() > 0.1:
+		aim = move.normalized()
+	if stones != null and stones.is_perched():
+		# On a stone in the water: the stick only aims.
+		if absf(move.x) > 0.01:
+			facing = 1 if move.x > 0.0 else -1
+		move = Vector2.ZERO
+		run = false
+		crouching = false
+		player_vel = Vector2.ZERO
+		var was := focus_id
+		_update_focus()
+		if focus_id != was:
+			events.append({"type": "focus", "id": focus_id})
 	if hiding:
 		move = Vector2.ZERO
 		run = false
@@ -1137,8 +1167,8 @@ func pounce() -> Array[Dictionary]:
 func leap_height() -> float:
 	if not is_leaping():
 		return 0.0
-	var u := clampf(leap["t"] / maxf(0.01, hunt_tuning.leap_s), 0.0, 1.0)
-	return hunt_tuning.leap_height * 4.0 * u * (1.0 - u)
+	var u := clampf(leap["t"] / maxf(0.01, float(leap.get("dur", hunt_tuning.leap_s))), 0.0, 1.0)
+	return float(leap.get("height", hunt_tuning.leap_height)) * 4.0 * u * (1.0 - u)
 
 
 ## Where on the line to `target` Fern can land without standing in a collider.
@@ -1154,11 +1184,14 @@ func _landing_spot(target: Vector2) -> Vector2:
 
 func _step_leap(dt: float, events: Array[Dictionary]) -> void:
 	leap["t"] += dt
-	var u := clampf(leap["t"] / maxf(0.01, hunt_tuning.leap_s), 0.0, 1.0)
+	var u := clampf(leap["t"] / maxf(0.01, float(leap.get("dur", hunt_tuning.leap_s))), 0.0, 1.0)
 	var before := player_pos
 	player_pos = (leap["from"] as Vector2).lerp(leap["to"], u)
 	distance += before.distance_to(player_pos)
 	if u < 1.0:
+		return
+	if leap.has("stone"):
+		_land_hop(events)
 		return
 	var id: int = leap["mouse"]
 	leap = {}
@@ -1170,6 +1203,36 @@ func _step_leap(dt: float, events: Array[Dictionary]) -> void:
 	else:
 		_begin_action("stumble", hunt_tuning.stumble_s, player_pos + Vector2(facing, 0))
 		events.append({"type": "miss", "id": id})
+	_update_focus()
+
+
+## Hops to stepping stone `id` (if a hop from where Fern is can reach it):
+## the pounce leap, hop_s long; control is locked until she lands.
+func hop(id: String) -> Array[Dictionary]:
+	if stones == null or is_talking() or is_busy() or is_leaping():
+		return []
+	var st: Dictionary = stones.by_id(id)
+	if st.is_empty() or not stones.neighbours(stones.anchor(player_pos)).has(st):
+		return []
+	var to: Vector2 = st["pos"]
+	leap = {"from": player_pos, "to": to, "t": 0.0, "stone": id, "dur": stones.hop_s, "height": stones.hop_height}
+	stones.perch = ""
+	player_vel = Vector2.ZERO
+	running = false
+	if absf(to.x - player_pos.x) >= 1.0:
+		facing = 1 if to.x > player_pos.x else -1
+	focus_id = ""
+	return [{"type": "hop", "id": id, "to": to}]
+
+
+func _land_hop(events: Array[Dictionary]) -> void:
+	var id: String = leap["stone"]
+	player_pos = leap["to"]
+	leap = {}
+	var item: String = stones.land(id)
+	events.append({"type": "hop_land", "id": id, "pos": player_pos, "bank": not stones.is_perched()})
+	if item != "":
+		events.append({"type": "found", "item": item, "id": id})
 	_update_focus()
 
 
@@ -1197,6 +1260,8 @@ func eat_carried(needs = null) -> Array[Dictionary]:
 func interact(needs = null) -> Array[Dictionary]:
 	if is_talking() or is_busy() or is_leaping():
 		return []
+	if focus_id.begins_with(STONE_PREFIX):
+		return hop(focus_id.trim_prefix(STONE_PREFIX))
 	if focus_id.begins_with(PICKUP_PREFIX):
 		var pk := pickup_by_id(focus_id.trim_prefix(PICKUP_PREFIX))
 		if carrying() != "":
@@ -1300,6 +1365,8 @@ func focus_kind() -> String:
 		return "scent"
 	if focus_id.begins_with(PICKUP_PREFIX):
 		return "pickup"
+	if focus_id.begins_with(STONE_PREFIX):
+		return "stone"
 	if not spot_by_id(focus_id).is_empty():
 		return "spot"
 	return "npc"
@@ -1778,6 +1845,9 @@ func _update_focus() -> void:
 		if d <= ss["talk_radius"] and d < best_d:
 			best = SCENT_PREFIX + str(ss["id"])
 			best_d = d
+	if stones != null and not is_leaping() and (best == "" or stones.is_perched()):
+		var st: Dictionary = stones.target(player_pos, aim)
+		best = "" if st.is_empty() else STONE_PREFIX + str(st["id"])
 	focus_id = best
 
 

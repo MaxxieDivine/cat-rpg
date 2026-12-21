@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-17 · main at `e20895f` (PR #39) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-21 · main at `10a030c` (PR #40) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
@@ -14,6 +14,7 @@ This is the one place that says what's built and what's next. Every PR updates i
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-21 | River crossing (test scene): Scene select > "River crossing (test)". A wide river with stepping stones; aim with the stick and press interact to hop (the pounce leap), landing only on stones, so no falling and no wading in. One fork: the wrong branch ends at a gravel bar with a sprig of catmint (a one-time find, flag `found_catmint`, ready for a future item system). Not on the way anywhere yet, no exits. 464 tests pass headless and with a display; desktop and phone screenshots checked | (this PR) | (new) |
 | 2026-12-17 | Violet, Fern's friend from the Tribe of Rustling Leaves: lilac recolour of Wick (idle, walk, meow), soft muffled voice, bond, `talked_violet`, first conversation (met on the way to the Gathering). Not placed in any area yet; placeholder portrait until Max paints one. First cat made with the add-a-cat skill. Tests pass headless; screenshots checked with her placed in camp for a local check only | #40 | 2.19 (part) |
 | 2026-12-13 | Combat sandbox D: one shared special gauge (2 segments; Fern's hits fill it most, Wick's a little, a slow creep over time) and Fern's specials for one segment each: Raking claws (U / pad Y / Rake button: 4 strikes, standing still) and Pounce (I / pad B / Pounce button: a leap at the fox, a heavy hit that cuts its bite's wind-up short). "Gauge not full" when it can't pay. Cut-in hook, off. Also fixes the night raid touch test, which failed now and then with a display because Slate could pace out of reach during its screenshot. 452 tests pass headless and with a display; desktop and phone screenshots checked | #39 | (new) |
 | 2026-12-13 | Combat sandbox C: Wick fights beside Fern on his own (follows, flanks the fox, weak swipes that can interrupt its bite, backs off when hurt, sits out at 0). 435 tests pass headless and with a display; phone screenshot checked | #37 | (new) |
@@ -50,6 +51,7 @@ Max played the fox fight: **fine as it is for now**, not urgent. Improvements fo
 
 ## Phone checks still open
 These sessions ended without seeing the build on a real phone. Max, tick off what you've already checked.
+- [ ] River crossing (test): hop across with the joystick and paw button, take the wrong branch for the catmint, hop back
 - [ ] Violet: nothing to see in the game yet; check her look, name plate and voice on a phone once she's placed on the trip
 - [ ] Combat sandbox D, specials: fill the gauge on the fox, try Rake in its opening and Pounce into its tell, and tap a dim button to see "Gauge not full"
 - [ ] Combat sandbox C, Wick as an ally (PR #37): play a few fights with Wick in
@@ -63,6 +65,7 @@ These sessions ended without seeing the build on a real phone. Max, tick off wha
 - [ ] Mobile readability pass (`3897468`)
 
 ## Decisions
+- 2026-12-21: Platforming is a mini-game for getting around, not a skill test. The river crossing is plain aim-and-hop (no timing) and its first find is catmint; both are defaults until the customer weighs in. It is a test scene in Scene select until it has a place on the map.
 - 2026-12-17: Fern meets Violet on the way to the Gathering (not on a border patrol), then again in the Great Hollow. Where on the trip is part of the trip plan. Her voice blips are soft and muffled.
 - 2026-12-13: Part D choices Max can change: one shared gauge (as the spec starts); the gauge fills by damage, so weak swipes fill less; specials fill nothing; Pounce interrupts the fox's wind-up and Fern can't be bitten mid-leap; a bite cuts the rake short; the cut-in hook is off.
 - 2026-12-11: Planning lives in the claude.ai project; status lives here. Build notes moved from CLAUDE.md to `docs/systems/`.

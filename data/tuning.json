@@ -262,6 +262,14 @@
 			-6
 		]
 	},
+	"hop": {
+		"_note": "Stepping stones (scripts/core/stones.gd, the river crossing): reach = longest hop (px, stone to stone), board_px = how near a bank stone Fern stands to hop off it, cone_deg = how far off the aim a stone can be, hop_s = the leap's length, height = how high she arcs (px).",
+		"reach": 44,
+		"board_px": 14,
+		"cone_deg": 60,
+		"hop_s": 0.4,
+		"height": 9
+	},
 	"patrol": {
 		"_note": "Border patrols: mark_s = seconds Fern spends leaving a scent mark (movement locked).",
 		"mark_s": 1.2

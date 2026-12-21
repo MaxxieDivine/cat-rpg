@@ -16,6 +16,7 @@
 		{"id": "raid_wake_tribe", "label": "Raid: wake the tribe", "base": "raid_clearing", "flags": {"raid": "shoved", "rogues_in_camp": true}, "damage": ["den_apprentices", "den_warriors", "den_leader", "pile", "paths", "ground"], "area": "camp", "pos": [452, 226], "facing": -1},
 		{"id": "raid_driving", "label": "Raid: driving them out", "base": "raid_wake_tribe", "flags": {"woke_warriors": true, "woke_leader": true, "woke_apprentices": true}, "area": "camp", "pos": [452, 226], "facing": -1},
 		{"id": "morning_after", "label": "Morning after the raid", "base": "raid_driving", "flags": {"raid": "morning", "night": false, "rogues_in_camp": false, "rogues_in_territory": true}, "area": "camp", "spawn": "from_apprentices_den"},
-		{"id": "rebuilding", "label": "Rebuilding", "base": "morning_after", "flags": {"raid": "rebuild"}, "area": "camp", "pos": [452, 220], "facing": -1}
+		{"id": "rebuilding", "label": "Rebuilding", "base": "morning_after", "flags": {"raid": "rebuild"}, "area": "camp", "pos": [452, 220], "facing": -1},
+		{"id": "river_crossing", "label": "River crossing (test)", "area": "river_crossing", "spawn": "start"}
 	]
 }

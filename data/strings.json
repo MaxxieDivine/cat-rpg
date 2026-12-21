@@ -36,6 +36,7 @@
 	"patrol.and": "and",
 	"story.goal_investigate": "Investigate the rogue scent by the river.",
 	"story.goal_follow": "Follow the rogue.",
+	"river.found_catmint": "A sprig of catmint! {player_name} sniffs it happily and tucks it away.",
 	"story.trail_closed": "An old trail out of the territory. It smells of strangers.",
 	"story.took_prey": "Slate took the prey.",
 	"story.goal_warn": "Get back to camp and warn the deputy.",
