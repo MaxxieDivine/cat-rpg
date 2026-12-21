@@ -1,0 +1,436 @@
+extends "res://tests/test_base.gd"
+## The gallery in the real app:
+## - by touch on a phone: title -> Scene select -> Gallery; no game starts;
+##   a tile per outdoor area (thumb-sized, in the safe area, clear of the
+##   corner buttons, none overlapping); a tap on Hunting Grounds starts a
+##   game standing there with the Gallery button in the top right half; the
+##   button brings the gallery back (the game is dropped); Back -> scene
+##   select on the title;
+## - cats by touch: the Cats tab shows every named cat (pages if needed),
+##   a tap opens the cat's page (name, animations, portrait or "No painting
+##   yet", Hear voice plays blips), Next / Previous flip through the cats,
+##   Back returns to the tiles on that cat's page;
+## - keyboard on a desktop: Enter on the focused tile visits it, Esc on the
+##   cat page closes it, Esc on the tiles goes back to scene select;
+## - gamepad: East goes back;
+## - small phone: every tile fits and nothing overlaps;
+## - with a display: each area tile gets a real drawing of its area, and
+##   cats are drawn at whole device pixels per art pixel.
+## With a display (--shots=<dir>) it saves screenshots (gallery_*).
+
+const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
+const JsonData := preload("res://scripts/core/json_data.gd")
+const GalleryData := preload("res://scripts/core/gallery.gd")
+const GalleryView := preload("res://scripts/view/gallery.gd")
+const MAIN_SCENE := "res://scenes/app.tscn"
+
+const TARGET_PHONE := ["target_phone", Vector2i(923, 411), 2.625, [0.0, 0.0, 0.0, 30.0], true]
+const SMALL_PHONE := ["small_phone", Vector2i(667, 375), 2.0, [0.0, 0.0, 0.0, 0.0], true]
+const DESKTOP := ["desktop", Vector2i(1280, 720), 1.0, [0.0, 0.0, 0.0, 0.0], false]
+
+
+func before_each() -> void:
+	GalleryView.last_tab = "areas"
+	GalleryView.last_page = {"areas": 0, "cats": 0}
+
+
+func after_each() -> void:
+	ScreenMetrics.override_dpr = 0.0
+	ScreenMetrics.override_insets_css = []
+	ScreenMetrics.override_touch = -1
+	ScreenMetrics.override_fullscreen = -1
+	ScreenMetrics.fullscreen_requests = 0
+	Settings.reset()
+
+
+func test_areas_by_touch_visit_and_come_back() -> void:
+	var app: Control = await _app(TARGET_PHONE)
+	await _tap_button(app, _center(app.scene_button))
+	check(app.scene_select.is_open, "scene select open")
+	var b: Button = app.scene_select.get_node_or_null("Screen_gallery")
+	check(b != null and b.text == "Gallery", "a 'Gallery' button in scene select")
+	if b == null:
+		_close(app)
+		return
+	await _tap_button(app, _center(b))
+	await _frames(3)
+	var g: Control = app.gallery
+	check(g != null, "the gallery opened")
+	check(app.game == null and app.title == null, "no game, no title")
+	check(not app.scene_select.is_open, "menu closed")
+	if g == null:
+		_close(app)
+		return
+	check_eq(g.tab, "areas", "areas first")
+	var expected: Array = GalleryData.new().areas().map(func(a: Dictionary) -> String: return a["id"])
+	check_eq(g.stats()["tiles"], expected, "a tile per outdoor area, in walking order, on one page")
+	_check_tiles(app, g, "phone areas")
+	for t: Button in g.tiles:
+		check((t.get_node("Picture") as TextureRect).texture != null, "%s shows a picture" % t.name)
+	await _wait_thumbs(g)
+	await _shot(app, "gallery_phone_areas")
+
+	var tile := _tile(g, "hunting_grounds")
+	check(tile != null, "a Hunting Grounds tile")
+	if tile == null:
+		_close(app)
+		return
+	check_eq((tile.get_node("Name") as Label).text, "Hunting Grounds", "named as in its layout")
+	await _tap_button(app, _center(tile))
+	await _frames(3)
+	check(app.gallery == null, "the gallery made way")
+	check(app.game != null, "a game started")
+	if app.game == null:
+		_close(app)
+		return
+	check_eq(Player.area(), "hunting_grounds", "standing in the Hunting Grounds")
+	check_eq(app.game.world.id, "hunting_grounds", "its world is loaded")
+	check(GameState.state.flags.is_empty() or not GameState.state.flags.values().has(true), "no story flags set")
+	var gb: Button = app.gallery_button
+	check(gb.visible, "the Gallery button shows")
+	check(gb.size.y >= 48.0 and gb.size.x >= 48.0, "thumb-sized")
+	check(app.metrics.safe_rect.encloses(Rect2(gb.position, gb.size)), "in the safe area")
+	check(gb.position.x >= app.metrics.safe_rect.get_center().x, "in the right half (the joystick's half stays free)")
+	check(not Rect2(gb.position, gb.size).intersects(Rect2(app.volume_button.position, Vector2(48, 48))), "clear of the volume button")
+	await _shot(app, "gallery_phone_visit")
+	await _tap_button(app, _center(gb))
+	await _frames(3)
+	check(app.game == null, "the game is dropped")
+	check(app.gallery != null, "back in the gallery")
+	if app.gallery == null:
+		_close(app)
+		return
+	check(not app.gallery_button.visible, "no Gallery button in the gallery")
+	check_eq(app.gallery.tab, "areas", "still on the areas")
+	await _tap_button(app, _center(app.gallery.back_button))
+	await _frames(2)
+	check(app.gallery == null, "Back closes the gallery")
+	check(app.title != null and app.scene_select.is_open, "the title with scene select open")
+	_close(app)
+
+
+func test_cats_by_touch_page_voice_flip_and_back() -> void:
+	var app: Control = await _gallery(TARGET_PHONE)
+	var g: Control = app.gallery
+	await _tap_button(app, _center(g.tab_buttons["cats"]))
+	await _frames(2)
+	check_eq(g.tab, "cats", "the cats tab")
+	var cats := GalleryData.new().cats()
+	var shown: Array = []
+	for p in g.pages:
+		g.show_page(p)
+		await _frames(1)
+		_check_tiles(app, g, "phone cats page %d" % p)
+		shown.append_array(g.stats()["tiles"])
+	check_eq(shown, cats.map(func(c: Dictionary) -> String: return c["id"]), "every named cat across the pages")
+	g.show_page(0)
+	await _frames(2)
+	_check_crisp_cats(app, g)
+	await _shot(app, "gallery_phone_cats")
+	# Find Violet's page with Next, by touch.
+	var violet := cats.map(func(c: Dictionary) -> String: return c["id"]).find("violet")
+	while _tile(g, "violet") == null and g.page < g.pages - 1:
+		check(g.next_button.visible, "Next shows when there are more")
+		await _tap_button(app, _center(g.next_button))
+		await _frames(1)
+	var tile := _tile(g, "violet")
+	check(tile != null, "Violet has a tile")
+	if tile == null:
+		_close(app)
+		return
+	await _tap_button(app, _center(tile))
+	await _frames(2)
+	check_eq(g.cat_index, violet, "Violet's page")
+	check(g.cat_page.visible, "the cat page shows")
+	check(g.tiles.is_empty(), "the tiles make way")
+	check_eq(g.cat_name.text, "Violet", "her name")
+	check(g.portrait_note.visible and g.portrait.texture == null, "no painting yet: says so")
+	var anims: Array = cats[violet]["anims"]
+	check_eq(g.anim_buttons.size(), anims.size(), "a button per animation")
+	for ab: Button in g.anim_buttons + [g.voice_button, g.cat_prev, g.cat_next]:
+		check(ab.size.y >= 48.0, "%s thumb-sized" % ab.name)
+		check(app.metrics.safe_rect.encloses(Rect2(ab.get_global_rect().position, ab.size)), "%s in the safe area" % ab.name)
+	var meow: Button = g.cat_page.get_node_or_null("Anim_meow")
+	check(meow != null, "a Meow button")
+	if meow != null:
+		await _tap_button(app, _center_global(meow))
+		await _frames(2)
+		check_eq(g.cat_big.anim, "meow", "Meow plays")
+	var before: int = g.voice.blips_played
+	await _tap_button(app, _center_global(g.voice_button))
+	await _until(func() -> bool: return g.voice.blips_played >= before + GalleryView.VOICE_BLIPS, 3000)
+	check_eq(g.voice.blips_played - before, GalleryView.VOICE_BLIPS, "Hear voice blips")
+	await _shot(app, "gallery_phone_cat_page")
+	await _tap_button(app, _center_global(g.cat_next))
+	await _frames(2)
+	check_eq(g.cat_index, (violet + 1) % cats.size(), "Next: the next cat")
+	await _tap_button(app, _center_global(g.cat_prev))
+	await _tap_button(app, _center_global(g.cat_prev))
+	await _frames(2)
+	check_eq(g.cat_index, posmod(violet - 1, cats.size()), "Previous twice: the one before")
+	# Fern has a real portrait.
+	g.open_cat(0)
+	await _frames(2)
+	check(g.portrait.texture != null and not g.portrait_note.visible, "Fern's portrait shows")
+	check_eq(g.cat_name.text, GameState.get_player_name(), "Fern by the player's name")
+	await _tap_button(app, _center(g.back_button))
+	await _frames(2)
+	check(g.cat_index == -1 and not g.cat_page.visible, "Back closes the cat page")
+	check(_tile(g, "fern") != null, "on the page with Fern's tile")
+	check(app.gallery != null, "still in the gallery")
+	_close(app)
+
+
+func test_keyboard_visit_and_escape() -> void:
+	var app: Control = await _gallery(DESKTOP)
+	var g: Control = app.gallery
+	_check_tiles(app, g, "desktop areas")
+	await _frames(2)
+	check(not g.tiles.is_empty() and g.tiles[0].has_focus(), "the first tile has the focus")
+	await _key(KEY_ENTER)
+	await _frames(3)
+	check(app.game != null, "Enter visits the area")
+	check_eq(Player.area(), GalleryData.new().areas()[0]["id"], "the first area (camp)")
+	check(app.gallery_button.visible, "the Gallery button shows")
+	await _shot(app, "gallery_desktop_visit")
+	app.open_screen("gallery")
+	await _frames(2)
+	g = app.gallery
+	g.show_tab("cats")
+	g.open_cat(1)
+	await _frames(1)
+	await _key(KEY_ESCAPE)
+	await _frames(1)
+	check(app.gallery != null and g.cat_index == -1, "Esc closes the cat page only")
+	check_eq(g.tab, "cats", "on the cats")
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+	check(app.gallery == null and app.scene_select.is_open, "Esc again: scene select")
+	_close(app)
+
+
+func test_gamepad_east_goes_back() -> void:
+	var app: Control = await _gallery(DESKTOP)
+	await _pad(JOY_BUTTON_B)
+	await _frames(2)
+	check(app.gallery == null and app.scene_select.is_open, "East: scene select")
+	_close(app)
+
+
+func test_small_phone_tiles_fit() -> void:
+	var app: Control = await _gallery(SMALL_PHONE)
+	var g: Control = app.gallery
+	_check_tiles(app, g, "small phone areas")
+	g.show_tab("cats")
+	await _frames(1)
+	_check_tiles(app, g, "small phone cats")
+	g.open_cat(2)
+	await _frames(2)
+	for c: Control in [g.cat_stage, g.portrait_box, g.cat_name] + g.anim_buttons + [g.voice_button, g.cat_prev, g.cat_next]:
+		check(app.metrics.safe_rect.grow(0.5).encloses(c.get_global_rect()), "%s fits the safe area" % c.name)
+	await _shot(app, "gallery_small_phone_cat_page")
+	_close(app)
+
+
+func test_pages_when_tiles_dont_fit() -> void:
+	var app: Control = await _gallery(SMALL_PHONE)
+	var g: Control = app.gallery
+	g.show_tab("cats")
+	# Many more cats than fit: the same list four times over.
+	var many: Array[Dictionary] = []
+	for i in 4:
+		many.append_array(g.cat_list)
+	g.cat_list = many
+	g.show_page(0)
+	await _frames(1)
+	check(g.pages > 1, "more than one page")
+	check(g.prev_button.visible and g.next_button.visible and g.page_label.visible, "Previous / page / Next show")
+	check(g.prev_button.disabled and not g.next_button.disabled, "on the first page only Next works")
+	check_eq(g.page_label.text, "1 / %d" % g.pages, "page 1 of N")
+	_check_tiles(app, g, "small phone page 1")
+	for b: Button in [g.prev_button, g.next_button]:
+		check(b.size.y >= 48.0 and app.metrics.safe_rect.grow(0.5).encloses(Rect2(b.position, b.size)), "%s thumb-sized in the safe area" % b.name)
+	var seen: int = g.tiles.size()
+	await _tap_button(app, _center(g.next_button))
+	await _frames(1)
+	check_eq(g.page, 1, "Next: page 2")
+	_check_tiles(app, g, "small phone page 2")
+	while g.page < g.pages - 1:
+		seen += g.tiles.size()
+		g.show_page(g.page + 1)
+		await _frames(1)
+	seen += g.tiles.size()
+	check_eq(seen, many.size(), "every tile on some page")
+	check(g.next_button.disabled, "last page: Next is off")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	check_eq(g.page, g.pages - 2, "left shoulder: back a page")
+	await _shot(app, "gallery_small_phone_pages")
+	_close(app)
+
+
+func test_area_pictures_are_drawn() -> void:
+	if is_headless():
+		return
+	GalleryView.thumbs.clear()
+	var app: Control = await _gallery(DESKTOP)
+	var g: Control = app.gallery
+	await _wait_thumbs(g)
+	for a in GalleryData.new().areas():
+		check(GalleryView.thumbs.has(a["id"]), "%s drawn" % a["id"])
+		var tex: Texture2D = GalleryView.thumbs.get(a["id"])
+		if tex != null:
+			check_eq(Vector2(tex.get_size()), a["size"], "%s drawn whole, one pixel per world pixel" % a["id"])
+			var img := tex.get_image()
+			var c := img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+			check(c.a > 0.99 and c != Color.BLACK, "%s's picture isn't blank" % a["id"])
+		var tile := _tile(g, a["id"])
+		if tile != null:
+			check_eq((tile.get_node("Picture") as TextureRect).texture, tex, "%s's tile shows it" % a["id"])
+	check(g.get_children().filter(func(n: Node) -> bool: return n is SubViewport).is_empty(), "no drawing viewports left behind")
+	await _shot(app, "gallery_desktop_areas")
+	_close(app)
+
+
+# --- helpers
+
+## Tiles: thumb-sized, in the safe area, below the header, clear of the
+## corner buttons and of each other.
+func _check_tiles(app: Control, g: Control, what: String) -> void:
+	check(not g.tiles.is_empty(), "%s: tiles show" % what)
+	var rects: Array[Rect2] = []
+	var header_bottom: float = g.back_button.position.y + g.back_button.size.y
+	for t: Button in g.tiles:
+		var r := Rect2(t.position, t.size)
+		check(r.size.y >= 48.0 and r.size.x >= 48.0, "%s: %s thumb-sized" % [what, t.name])
+		check(app.metrics.safe_rect.grow(0.5).encloses(r), "%s: %s in the safe area" % [what, t.name])
+		check(r.position.y >= header_bottom, "%s: %s below the header" % [what, t.name])
+		if app.fullscreen_button.visible:
+			check(not r.intersects(Rect2(app.fullscreen_button.position, Vector2(48, 48))), "%s: %s clear of the fullscreen button" % [what, t.name])
+		check(not r.intersects(Rect2(app.volume_button.position, Vector2(48, 48))), "%s: %s clear of the volume button" % [what, t.name])
+		if g.prev_button.visible:
+			check(not r.intersects(Rect2(g.prev_button.position, g.prev_button.size)), "%s: %s clear of Previous" % [what, t.name])
+		for o in rects:
+			check(not r.grow(-0.5).intersects(o), "%s: %s overlaps no other tile" % [what, t.name])
+		rects.append(r)
+	for b: Button in [g.back_button, g.tab_buttons["areas"], g.tab_buttons["cats"]]:
+		check(b.size.y >= 48.0, "%s: %s thumb-sized" % [what, b.name])
+		check(not Rect2(b.position, b.size).intersects(Rect2(app.volume_button.position, Vector2(48, 48))), "%s: %s clear of the volume button" % [what, b.name])
+
+
+## Each cat tile's sprite covers a whole number of device pixels per art
+## pixel and sits on a whole device pixel.
+func _check_crisp_cats(app: Control, g: Control) -> void:
+	for t: Button in g.tiles:
+		var spr := t.get_node_or_null("Cat") as Sprite2D
+		if spr == null:
+			continue
+		var k: float = spr.scale.y * app.metrics.px_per_unit.y
+		check(absf(k - roundf(k)) < 0.01 and k >= 1.0, "%s: whole device pixels per art pixel (%s)" % [t.name, k])
+		var px: Vector2 = app.metrics.ui_to_px(t.position + spr.position)
+		check(px.distance_to(px.round()) < 0.02, "%s: on a whole device pixel" % t.name)
+
+
+func _tile(g: Control, id: String) -> Button:
+	for t: Button in g.tiles:
+		if t.name == "Tile_" + id:
+			return t
+	return null
+
+
+func _wait_thumbs(g: Control) -> void:
+	if is_headless():
+		return
+	var n := GalleryData.new().areas().size()
+	await _until(func() -> bool: return GalleryView.thumbs.size() >= n and not g._thumb_busy, 8000)
+	await _frames(2)
+
+
+## The app with the gallery open (as scene select would).
+func _gallery(cfg_: Array) -> Control:
+	var app: Control = await _app(cfg_)
+	app.open_screen("gallery")
+	await _frames(3)
+	return app
+
+
+func _app(cfg_: Array) -> Control:
+	ScreenMetrics.override_dpr = cfg_[2]
+	ScreenMetrics.override_insets_css = cfg_[3]
+	ScreenMetrics.override_touch = 1 if cfg_[4] else 0
+	ScreenMetrics.override_fullscreen = 0
+	ScreenMetrics.fullscreen_requests = 0
+	Settings.debug_overlay = false
+	tree.root.size = Vector2i((Vector2(cfg_[1]) * float(cfg_[2])).round())
+	await tree.process_frame
+	var app: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(app)
+	await tree.process_frame
+	await tree.process_frame
+	return app
+
+
+func _close(app: Control) -> void:
+	tree.root.remove_child(app)
+	app.free()
+
+
+func _center(c: Control) -> Vector2:
+	return c.position + c.size / 2.0
+
+
+func _center_global(c: Control) -> Vector2:
+	return c.get_global_rect().get_center()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await tree.process_frame
+
+
+func _until(cond: Callable, ms: int = 3000) -> void:
+	var until := Time.get_ticks_msec() + ms
+	while not cond.call() and Time.get_ticks_msec() < until:
+		await tree.process_frame
+
+
+func _tap_button(app: Control, ui: Vector2) -> void:
+	var px: Vector2 = app.metrics.ui_to_px(ui)
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = px
+		ev.global_position = px
+		ev.device = InputEvent.DEVICE_ID_EMULATION
+		tree.root.push_input(ev)
+		await tree.process_frame
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.keycode = code
+		ev.pressed = pressed
+		tree.root.push_input(ev)
+		await tree.process_frame
+
+
+func _pad(button: JoyButton) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = button
+		ev.pressed = pressed
+		tree.root.push_input(ev)
+		await tree.process_frame
+
+
+func _shot(app: Control, name: String) -> void:
+	if shots_dir == "" or is_headless():
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img: Image = tree.root.get_texture().get_image()
+	var path := shots_dir.path_join("%s.png" % name)
+	img.save_png(path)
+	print("     shot: ", path)
