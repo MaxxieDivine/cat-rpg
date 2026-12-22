@@ -25,7 +25,7 @@
 		"rogue_meeting": {"type": "bool"},
 		"meal_eaten": {"type": "bool"},
 		"raid_night": {"type": "bool"},
-		"raid": {"type": "string", "values": ["woken", "outside", "shoved", "driven", "settled", "morning", "rebuild"]},
+		"raid": {"type": "string", "values": ["woken", "outside", "shoved", "driven", "settled", "morning", "rebuild", "rebuilt"]},
 		"rogues_in_camp": {"type": "bool"},
 		"woke_warriors": {"type": "bool"},
 		"woke_leader": {"type": "bool"},
@@ -33,7 +33,8 @@
 		"rogues_in_territory": {"type": "bool"},
 		"fixed_apprentices": {"type": "bool"},
 		"fixed_warriors": {"type": "bool"},
-		"fixed_leader": {"type": "bool"}
+		"fixed_leader": {"type": "bool"},
+		"camp_rebuilt": {"type": "bool"}
 	},
 	"text_vars": {"patrol_mates": "your tribemates"},
 	"bonds": ["bram", "sorrel", "wick", "violet"],

@@ -1,0 +1,15 @@
+{
+	"id": "rebuild_done",
+	"_note": "The rogue raid, Part E: every rebuilding job is done. Larch calls the tribe beneath the rock once more and says the camp is whole, but the rogues are still in the forest. Sets raid = rebuilt and camp_rebuilt; the circled job icons go (assign []).",
+	"steps": [
+		{"camera": [452, 164], "s": 1.2},
+		{"say": "larch", "text": "Gather beneath the rock, everyone."},
+		{"gather": ["bram", "sorrel", "wick"], "zone": "GatherArea", "toward": "MeetingSpot", "fern": true, "speed": 55},
+		{"say": "larch", "text": "Our camp is whole again."},
+		{"say": "larch", "text": "But those rogues are still in our forest, and they know the way in now."},
+		{"assign": []},
+		{"camera": "player", "s": 1.0},
+		{"home": ["bram", "sorrel", "wick"]},
+		{"set": {"raid": "rebuilt", "camp_rebuilt": true}}
+	]
+}

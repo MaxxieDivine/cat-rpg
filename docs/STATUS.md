@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-20 · main at `10a030c` (PR #40) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-22 · main at `0713782` (PR #41) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
@@ -8,12 +8,12 @@ This is the one place that says what's built and what's next. Every PR updates i
 **Combat sandbox, Part E: commanding Wick** (the pause menu and his specials). Spec and handoff notes: `docs/milestones/combat-sandbox.md`.
 
 ## Next up
-1. Raid Part E (roadmap 2.16): clear debris, smooth scratched ground, restock the pile, Larch's closing line, `camp_rebuilt`.
-2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Fern's warrior name, the Vex reveal. Violet is built but not placed: add her NPC entry where Fern meets her on the trip. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
+1. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Fern's warrior name, the Vex reveal. Violet is built but not placed: add her NPC entry where Fern meets her on the trip. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-22 | Raid E: drag the 4 pieces of debris off the paths and smooth 3 patches of scratched ground (3 presses each, the claw marks fade); new checklist row "Ground smoothed"; Rook offers a hunting patrol for the pile (Bram and Wick, five prey; any prey on the pile counts, it fills, the rogues' bones go); with everything done Larch's closing line under the rock, `camp_rebuilt`, nothing wrecked. Scene select: Rebuild: last jobs, Camp rebuilt. 480 tests pass headless; desktop and phone screenshots checked | #42 | 2.16 |
 | 2026-12-20 | Gallery (Scene select > Gallery): Areas tab with a picture tile of every outdoor area (tap to walk around it, a Gallery button to come back) and Cats tab with every named cat (tap for its page: animations, portrait, Hear voice, Previous / Next). Lists come from the data, so new areas and cats show up by themselves. Tests pass headless and with a display; phone and desktop screenshots checked | #41 | (new) |
 | 2026-12-17 | Violet, Fern's friend from the Tribe of Rustling Leaves: lilac recolour of Wick (idle, walk, meow), soft muffled voice, bond, `talked_violet`, first conversation (met on the way to the Gathering). Not placed in any area yet; placeholder portrait until Max paints one. First cat made with the add-a-cat skill. Tests pass headless; screenshots checked with her placed in camp for a local check only | #40 | 2.19 (part) |
 | 2026-12-13 | Combat sandbox D: one shared special gauge (2 segments; Fern's hits fill it most, Wick's a little, a slow creep over time) and Fern's specials for one segment each: Raking claws (U / pad Y / Rake button: 4 strikes, standing still) and Pounce (I / pad B / Pounce button: a leap at the fox, a heavy hit that cuts its bite's wind-up short). "Gauge not full" when it can't pay. Cut-in hook, off. Also fixes the night raid touch test, which failed now and then with a display because Slate could pace out of reach during its screenshot. 452 tests pass headless and with a display; desktop and phone screenshots checked | #39 | (new) |
@@ -41,7 +41,7 @@ This is the one place that says what's built and what's next. Every PR updates i
 
 ## Open bugs and polish
 - **P1, goal arrow:** doesn't turn toward goals behind Fern or in another area.
-- **P3, prey not drawn in Fern's mouth** (reported 2026-12-07 during the rebuild). "Paths can't be cleared" in the same report is raid Part E, which isn't built yet.
+- **P3, prey not drawn in Fern's mouth** (reported 2026-12-07 during the rebuild). On 2026-12-22 the carried mouse did show in a desktop screenshot, but it is small and close to Fern's colour, so it may be hard to see on a phone. Max, check it there. "Paths can't be cleared" from the same report is fixed by raid E.
 
 ## Combat: what Max found (2026-12-11)
 Max played the fox fight: **fine as it is for now**, not urgent. Improvements for later:
@@ -51,6 +51,7 @@ Max played the fox fight: **fine as it is for now**, not urgent. Improvements fo
 
 ## Phone checks still open
 These sessions ended without seeing the build on a real phone. Max, tick off what you've already checked.
+- [ ] Raid E: Scene select > Rebuild: last jobs; clear a path and smooth a patch with the paw button, take Rook's patrol, bring prey to the pile, finish for Larch's line
 - [ ] Gallery: open Scene select > Gallery, tap an area and the Gallery button to come back, flip through the cats and try Hear voice
 - [ ] Violet: nothing to see in the game yet; check her look, name plate and voice on a phone once she's placed on the trip
 - [ ] Combat sandbox D, specials: fill the gauge on the fox, try Rake in its opening and Pounce into its tell, and tap a dim button to see "Gauge not full"
@@ -65,6 +66,7 @@ These sessions ended without seeing the build on a real phone. Max, tick off wha
 - [ ] Mobile readability pass (`3897468`)
 
 ## Decisions
+- 2026-12-22: Raid E choices Max can change: dragging debris aside or smoothing works with something in Fern's mouth (paws); debris "counts as a branch" by giving Fern a branch to carry when her mouth is empty and a den still needs one; scratched ground is 3 patches of 2 claw marks, 3 presses each, with its own checklist row; any prey on the pile counts, not only prey from Rook's patrol; the bones go with the first prey; Larch gathers the tribe again for his line.
 - 2026-12-20: The gallery shows outdoor areas only (dens left out) and only named cats (those with a speaker entry; sleepers, captives, rogue placeholders and the fox left out). Visiting an area starts a fresh game there with no story flags.
 - 2026-12-17: Fern meets Violet on the way to the Gathering (not on a border patrol), then again in the Great Hollow. Where on the trip is part of the trip plan. Her voice blips are soft and muffled.
 - 2026-12-13: Part D choices Max can change: one shared gauge (as the spec starts); the gauge fills by damage, so weak swipes fill less; specials fill nothing; Pounce interrupts the fox's wind-up and Fern can't be bitten mid-leap; a bite cuts the rake short; the cut-in hook is off.

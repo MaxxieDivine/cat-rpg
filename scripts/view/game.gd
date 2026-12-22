@@ -790,6 +790,10 @@ func _check_story_scene() -> void:
 	elif world.id == Story.meeting_area() and Story.rebuild_meeting_due():
 		# The morning after the raid: the rebuilding meeting.
 		play_cutscene(str(Story.rebuild_config().get("meeting_cutscene", "")))
+	elif world.id == Story.meeting_area() and Story.rebuild_done_due():
+		# Every job done: Larch says the camp is whole (Part E).
+		Story.finish_rebuild()
+		play_cutscene(str(Story.rebuild_config().get("done_cutscene", "")))
 	elif world.id == str(Story.rescue().get("rest_area", "apprentices_den")) and Story.raid_waking():
 		# The raid night: a crash wakes Fern in her nest.
 		play_cutscene(Story.raid_cutscene("wake"))
@@ -908,14 +912,71 @@ func _raid_into(w) -> void:
 				w.npc_by_id(id)["facing"] = -1
 
 
-## The rebuild in a freshly loaded area: the pickups not yet taken (Part D).
+## The rebuild in a freshly loaded area: the pickups not yet taken (Part
+## D); the places still to clear, cleared ones gone, half-smoothed ground
+## faded, and the pile holding what has been brought (Part E).
 func _rebuild_into(w) -> void:
 	w.pickups_wanted = {}
+	w.clear_wanted = {}
 	if not Story.rebuilding():
 		return
 	for pk: Dictionary in w.pickups:
 		if not Story.rebuild.is_taken(w.id, pk["id"]):
 			w.pickups_wanted[pk["id"]] = true
+	for cs: Dictionary in w.clear_spots:
+		var id: String = cs["id"]
+		if Story.rebuild.is_cleared(id):
+			w.remove_piece(id)
+			continue
+		w.clear_wanted[id] = Story.rebuild.presses_on(id)
+		w.set_piece_alpha(id, 1.0 - float(Story.rebuild.presses_on(id)) / float(cs["presses"]))
+	if not w.pile.is_empty() and w.is_damaged(str(Story.rebuild.job("prey").get("damage", "pile"))):
+		w.pile["prey"] = mini(Story.rebuild.prey_brought, int(w.pile["max"]))
+		if Story.rebuild.prey_brought > 0:
+			w.remove_piece(str(Story.rebuild_config().get("pile_bones", "")))
+	w._update_focus()
+
+
+## A press on a place to clear (Part E): debris is dragged aside at once
+## (Fern keeps a branch if her mouth is free and a den still wants one);
+## scratched ground takes a few presses, its marks fading with each.
+func clear_spot(ev: Dictionary) -> void:
+	var cs: Dictionary = world.clear_by_id(str(ev.get("id", "")))
+	if cs.is_empty():
+		return
+	var kind: String = cs["kind"]
+	var texts: Dictionary = Story.rebuild_config().get("clear", {}).get(kind, {})
+	var r: Dictionary = Story.clear_press(cs["id"], kind, int(cs["presses"]))
+	if not r["done"]:
+		world.set_piece_alpha(cs["id"], 1.0 - float(r["n"]) / float(r["of"]))
+		world.clear_wanted[cs["id"]] = r["n"]
+		say(GameStrings.text(str(texts.get("press", ""))).replace("{n}", str(r["n"])).replace("{of}", str(r["of"])))
+		return
+	world.remove_piece(cs["id"])
+	var key := str(texts.get("done", ""))
+	if kind == "debris" and world.carrying() == "" and _den_wants("branch"):
+		Player.state.carried_item = "branch"
+		key = str(texts.get("kept", key))
+	if sound != null:
+		sound.play("confirm" if r["job_done"] else "drop")
+	say(GameStrings.text(key))
+
+
+## Some torn den still needs `item`.
+func _den_wants(item: String) -> bool:
+	for d: Dictionary in Story.rebuild.dens():
+		if Story.rebuild.needs_left(str(d["id"])).has(item):
+			return true
+	return false
+
+
+## Prey reached the pile while rebuilding (Part E): it counts, and the
+## bones the rogues left go with the first.
+func _rebuild_prey() -> void:
+	if not Story.rebuilding():
+		return
+	Story.rebuild_prey()
+	world.remove_piece(str(Story.rebuild_config().get("pile_bones", "")))
 
 
 ## Fern at a den's repair spot: drops what she carries if the den needs it;
@@ -1400,6 +1461,7 @@ func _handle(events: Array[Dictionary]) -> void:
 				if sound != null:
 					sound.play("drop")
 				say(GameStrings.text("hunt.delivered"))
+				_rebuild_prey()
 				_handle_patrol(Patrols.delivered())
 			"give":
 				if sound != null:
@@ -1443,9 +1505,11 @@ func _handle(events: Array[Dictionary]) -> void:
 					sound.play("rustle")
 				var it: Dictionary = Story.rebuild_config().get("items", {}).get(ev["item"], {})
 				say(GameStrings.text(str(it.get("picked", ""))))
-			"peeling":
+			"peeling", "clearing":
 				if sound != null:
 					sound.play("rustle")
+			"clear":
+				clear_spot(ev)
 
 
 ## Quieter with distance from Fern; -80 dB (silent) past hunt.hear_px.
@@ -1749,6 +1813,9 @@ func _place_prompt_label() -> void:
 	elif world.focus_kind() == "pickup":
 		var pk: Dictionary = world.pickup_by_id(world.focus_id.trim_prefix(world.PICKUP_PREFIX))
 		key = str(Story.rebuild_config().get("items", {}).get(pk.get("item", ""), {}).get("label", ""))
+	elif world.focus_kind() == "clear":
+		var cs: Dictionary = world.clear_by_id(world.focus_id.trim_prefix(world.CLEAR_PREFIX))
+		key = str(Story.rebuild_config().get("clear", {}).get(cs.get("kind", ""), {}).get("label", ""))
 	if text == "" and key != "":
 		text = GameState.format_text(GameStrings.text(key))
 	var paw: Sprite2D = world_view.paw

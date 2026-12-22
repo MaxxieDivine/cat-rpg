@@ -146,6 +146,15 @@ func _roll_marks(spots: Dictionary) -> Array:
 	return out
 
 
+## The story sets what the deputy offers (the rebuild's hunting patrol):
+## `o` = {"kind", "mates", "prey_goal", "marks"}. Nothing while one runs.
+func set_offer(o: Dictionary) -> void:
+	if is_active() or o.is_empty():
+		return
+	offer = {"kind": str(o.get("kind", "hunting")), "mates": (o.get("mates", []) as Array).duplicate(),
+		"prey_goal": maxi(1, int(o.get("prey_goal", 1))), "marks": (o.get("marks", []) as Array).duplicate()}
+
+
 ## Fern turned the offer down: the deputy thinks again next time.
 func decline() -> void:
 	offer = {}

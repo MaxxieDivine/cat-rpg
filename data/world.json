@@ -51,6 +51,16 @@
 	],
 	"_damage_note": "The rogue raid (Part B): what can be wrecked here (scripts/core/camp_damage.gd). Props with 'damage' swap to their torn art, things with 'only_damaged' are only there while that id is damaged, the pile is empty while 'pile' is.",
 	"damageables": [{"id": "den_apprentices", "kind": "den", "at": [600, 96]}, {"id": "den_warriors", "kind": "den", "at": [248, 96]}, {"id": "den_leader", "kind": "den", "at": [438, 168]}, {"id": "pile", "kind": "pile", "at": [104, 194]}, {"id": "paths", "kind": "paths", "at": [400, 222]}, {"id": "ground", "kind": "ground", "at": [410, 240]}],
+	"_clear_note": "The rebuild, Part E (scripts/core/rebuild.gd): places to clear while rebuilding. kind debris (drag it aside: one press, drag_s) or scratch (smooth it: presses presses of smooth_s each, the marks fading). Props and ground decals with the same 'piece' are what it clears (gone when cleared; a scratch's marks fade as it is smoothed). 'pile_bones' (the raid's leftovers by the pile) goes once prey is back on the pile.",
+	"clear_spots": [
+		{"id": "debris_1", "kind": "debris", "pos": [318, 216], "size": [24, 6]},
+		{"id": "debris_2", "kind": "debris", "pos": [206, 200], "size": [20, 6]},
+		{"id": "debris_3", "kind": "debris", "pos": [560, 176], "size": [24, 6]},
+		{"id": "debris_4", "kind": "debris", "pos": [628, 246], "size": [20, 6]},
+		{"id": "scratch_1", "kind": "scratch", "pos": [356, 236], "size": [40, 12], "presses": 3},
+		{"id": "scratch_2", "kind": "scratch", "pos": [416, 248], "size": [32, 14], "presses": 3},
+		{"id": "scratch_3", "kind": "scratch", "pos": [503, 226], "size": [56, 18], "presses": 3}
+	],
 	"markers": {"MeetingSpot": [448, 134], "DeputySpot": [502, 170], "PatrolMeet": [652, 212], "GuardA": [684, 200], "GuardB": [684, 238], "CampEntrance": [694, 218], "CampOut": [744, 218]},
 	"zones": {"GatherArea": [404, 184, 96, 40]},
 	"path": {
@@ -74,15 +84,15 @@
 		{"art": "decor.fern_scraps_b", "pos": [636, 112], "only_damaged": "den_apprentices", "flip": true},
 		{"art": "decor.fern_scraps_b", "pos": [604, 126], "only_damaged": "den_apprentices"},
 		{"art": "decor.fern_scraps_b", "pos": [430, 182], "only_damaged": "den_leader"},
-		{"art": "decor.rogue_bones", "pos": [88, 204], "only_damaged": "pile"},
-		{"art": "decor.rogue_bones", "pos": [124, 188], "only_damaged": "pile", "flip": true},
-		{"art": "decor.fern_scraps_b", "pos": [112, 206], "only_damaged": "pile"},
-		{"art": "decor.claw_marks", "pos": [372, 240], "only_damaged": "ground"},
-		{"art": "decor.claw_marks", "pos": [404, 256], "only_damaged": "ground", "flip": true},
-		{"art": "decor.claw_marks", "pos": [426, 236], "only_damaged": "ground"},
-		{"art": "decor.claw_marks", "pos": [476, 240], "only_damaged": "ground", "flip": true},
-		{"art": "decor.claw_marks", "pos": [338, 228], "only_damaged": "ground"},
-		{"art": "decor.claw_marks", "pos": [530, 206], "only_damaged": "ground", "flip": true}
+		{"art": "decor.rogue_bones", "pos": [88, 204], "only_damaged": "pile", "piece": "pile_bones"},
+		{"art": "decor.rogue_bones", "pos": [124, 188], "only_damaged": "pile", "flip": true, "piece": "pile_bones"},
+		{"art": "decor.fern_scraps_b", "pos": [112, 206], "only_damaged": "pile", "piece": "pile_bones"},
+		{"art": "decor.claw_marks", "pos": [372, 240], "only_damaged": "ground", "piece": "scratch_1"},
+		{"art": "decor.claw_marks", "pos": [404, 256], "only_damaged": "ground", "flip": true, "piece": "scratch_2"},
+		{"art": "decor.claw_marks", "pos": [426, 236], "only_damaged": "ground", "piece": "scratch_2"},
+		{"art": "decor.claw_marks", "pos": [476, 240], "only_damaged": "ground", "flip": true, "piece": "scratch_3"},
+		{"art": "decor.claw_marks", "pos": [338, 228], "only_damaged": "ground", "piece": "scratch_1"},
+		{"art": "decor.claw_marks", "pos": [530, 206], "only_damaged": "ground", "flip": true, "piece": "scratch_3"}
 	],
 	"prop_types": {
 		"bush_round": {"art": "prop.bush_round", "footprint": [19, 5], "shadow": "shadow.m", "sway": "bush", "rustle": true},
@@ -123,10 +133,10 @@
 		{"type": "lichen", "pos": [438, 171], "damage": {"id": "den_leader", "art": "prop.lichen_torn"}},
 		{"type": "den_fern", "pos": [600, 100], "damage": {"id": "den_apprentices", "art": "prop.den_fern_torn"}},
 		{"type": "den_fern", "art": "prop.den_warriors", "pos": [248, 100], "damage": {"id": "den_warriors", "art": "prop.den_warriors_torn"}},
-		{"type": "debris", "pos": [318, 216], "only_damaged": "paths"},
-		{"type": "debris_b", "pos": [206, 200], "only_damaged": "paths"},
-		{"type": "debris", "pos": [560, 176], "only_damaged": "paths", "flip": true},
-		{"type": "debris_b", "pos": [628, 246], "only_damaged": "paths"}
+		{"type": "debris", "pos": [318, 216], "only_damaged": "paths", "piece": "debris_1"},
+		{"type": "debris_b", "pos": [206, 200], "only_damaged": "paths", "piece": "debris_2"},
+		{"type": "debris", "pos": [560, 176], "only_damaged": "paths", "flip": true, "piece": "debris_3"},
+		{"type": "debris_b", "pos": [628, 246], "only_damaged": "paths", "piece": "debris_4"}
 	],
 	"tree_line": {
 		"seed": 77,
