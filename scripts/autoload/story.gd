@@ -184,6 +184,44 @@ func rebuilding() -> bool:
 	return story.rebuilding(GameState.state)
 
 
+## Part E: the deputy's hunting patrol while the pile still wants prey
+## (cats the story has taken away left out), or {}.
+func rebuild_patrol() -> Dictionary:
+	var gone: Array = []
+	for id in rebuild_config().get("patrol", {}).get("mates", []):
+		if absent(str(id)):
+			gone.append(str(id))
+	return story.rebuild_patrol(GameState.state, gone)
+
+
+func rebuild_done_due() -> bool:
+	return story.rebuild_done_due(GameState.state)
+
+
+func finish_rebuild() -> void:
+	story.finish_rebuild(GameState.state)
+	GameState.changed.emit()
+	changed.emit()
+
+
+## One press on a clear spot (see rebuild.gd press()).
+func clear_press(id: String, kind: String, needed: int) -> Dictionary:
+	var r: Dictionary = story.rebuild.press(GameState.state, id, kind, needed)
+	GameState.changed.emit()
+	changed.emit()
+	return r
+
+
+## Prey reached the pile while rebuilding (see rebuild.gd add_prey()).
+func rebuild_prey() -> bool:
+	if not rebuilding():
+		return false
+	var full: bool = story.rebuild.add_prey(GameState.state)
+	GameState.changed.emit()
+	changed.emit()
+	return full
+
+
 ## Drops `item` at a den's repair spot (see rebuild.gd deliver()).
 func deliver_material(key: String, item: String) -> String:
 	var r: String = story.rebuild.deliver(GameState.state, key, item)

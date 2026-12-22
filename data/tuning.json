@@ -208,6 +208,7 @@
 		"recovery_spawn": "nest",
 		"message_font": 20
 	},
+	"rebuild": {"_note": "The rebuild, Part E: seconds Fern is busy dragging debris aside (one press) and smoothing scratched ground (each press).", "drag_s": 0.8, "smooth_s": 0.45},
 	"carry": {
 		"_note": "What Fern can carry in her mouth (one thing at a time, Player.carried_item): art = the sprite at hunt.mouth_px; prey = the items that are food (eaten, given, put on the pile). Building materials (the rebuild) only go to a den's repair spot.",
 		"prey": ["mouse"],

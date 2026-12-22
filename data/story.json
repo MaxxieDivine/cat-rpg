@@ -86,13 +86,22 @@
 		"jobs": [
 			{"id": "branch", "label": "rebuild.job_branch"},
 			{"id": "bark", "label": "rebuild.job_bark"},
-			{"id": "paths", "label": "rebuild.job_paths", "total": 4},
-			{"id": "prey", "label": "rebuild.job_prey", "total": 5}
+			{"id": "paths", "label": "rebuild.job_paths", "total": 4, "kind": "debris", "damage": "paths"},
+			{"id": "ground", "label": "rebuild.job_ground", "total": 3, "kind": "scratch", "damage": "ground"},
+			{"id": "prey", "label": "rebuild.job_prey", "total": 5, "damage": "pile"}
 		],
 		"items": {
 			"branch": {"one": "rebuild.branch_1", "many": "rebuild.branch_n", "picked": "rebuild.picked_branch", "label": "rebuild.branch_label", "ground": "item.branch"},
 			"bark": {"one": "rebuild.bark_1", "many": "rebuild.bark_n", "picked": "rebuild.picked_bark", "label": "rebuild.peel_label", "ground": "decor.loose_bark"}
 		},
-		"den_whole": "rebuild.den_whole"
+		"den_whole": "rebuild.den_whole",
+		"_part_e_note": "Part E. Clear spots (layout 'clear_spots') take focus while rebuilding until cleared: debris is dragged aside in one press ('cleared'; with nothing in her mouth and a den still short of branches Fern keeps one: 'kept_branch'), scratched ground takes a few presses ('smoothing', the marks fading; 'smoothed' on the last). jobs rows with a kind count those spots; all done repairs their damage id. While prey is still wanted (prey row), the deputy offers a hunting patrol (patrol: mates, the rest of prey as its goal); any prey put on the pile counts, the pile shows what has been brought, the bones go with the first. When every den is whole and every row full, done_cutscene plays in camp (Larch's line; raid = rebuilt, camp_rebuilt; every raid damage id repaired).",
+		"patrol": {"mates": ["bram", "wick"]},
+		"clear": {
+			"debris": {"label": "rebuild.debris_label", "done": "rebuild.cleared", "kept": "rebuild.kept_branch"},
+			"scratch": {"label": "rebuild.scratch_label", "press": "rebuild.smoothing", "done": "rebuild.smoothed"}
+		},
+		"done_cutscene": "res://data/cutscenes/rebuild_done.json",
+		"pile_bones": "pile_bones"
 	}
 }

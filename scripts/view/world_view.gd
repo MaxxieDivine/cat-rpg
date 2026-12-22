@@ -93,6 +93,12 @@ var scent_nodes: Dictionary = {}
 ## The rebuild's pickups (Part D): id -> {"item": Sprite2D (y-sorted),
 ## "ring": Sprite2D (Ground)}; shown while the world wants them.
 var pickup_nodes: Dictionary = {}
+## The rebuild, Part E: piece id -> the sprites that draw it (debris and its
+## shadow, claw marks, the bones by the pile), hidden once world.pieces_gone
+## has it and faded by world.piece_alpha; clear spot id -> its ring (shown
+## while world.clear_wanted has it).
+var piece_nodes: Dictionary = {}
+var clear_rings: Dictionary = {}
 ## Cats (and "fern") picked for a job by the deputy: the circled patrol
 ## icon over them (game.gd sets it; the rebuild's gathering team).
 var assigned: Array = []
@@ -269,6 +275,7 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 		decal.centered = false
 		decal.flip_h = g.get("flip", false)
 		_ground.add_child(decal)
+		_add_piece(str(g.get("piece", "")), decal)
 	for pr: Dictionary in world.props:
 		if pr["shadow"] != "" and pr["trunk"]:
 			var s := Sprite2D.new()
@@ -278,6 +285,7 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 			s.offset = -(s.texture.get_size() / 2.0).floor()
 			s.centered = false
 			_ground.add_child(s)
+			_add_piece(str(pr.get("piece", "")), s)
 
 	# Decor, grouped by art so neighbours share a texture and batch.
 	var by_art: Dictionary = {}
@@ -304,6 +312,7 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 			if pr["sway"] != "" and not pr.has("canopy") and materials.has(pr["sway"]):
 				s.material = materials[pr["sway"]]
 			_sorted.add_child(s)
+			_add_piece(str(pr.get("piece", "")), s)
 			if pr["rustle"]:
 				_prop_rustler[i] = {"node": s, "kind": "bush", "t": 0.0, "h": float(s.texture.get_height()), "dir": 1.0}
 		if pr.has("canopy"):
@@ -396,6 +405,17 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 		it.visible = false
 		_sorted.add_child(it)
 		pickup_nodes[pk["id"]] = {"item": it, "ring": ring}
+	for cs: Dictionary in world.clear_spots:
+		if not world.clear_wanted.has(cs["id"]):
+			continue  # only while the rebuild wants it cleared
+		var cring := Sprite2D.new()
+		cring.name = "ClearRing_" + str(cs["id"])
+		cring.texture = AssetCatalog.texture("ui.scent_ring")
+		cring.centered = false
+		cring.offset = -(cring.texture.get_size() / 2.0).floor()
+		cring.position = ((cs["rect"] as Rect2).get_center() + Vector2(0, 2)).round()
+		_ground.add_child(cring)
+		clear_rings[cs["id"]] = cring
 	_make_life()
 	_make_sky()
 	# Indoors: no sky, no butterflies.
@@ -647,6 +667,14 @@ func sync(dt: float = 0.0) -> void:
 		var on: bool = world.pickups_wanted.has(pid)
 		pickup_nodes[pid]["item"].visible = on
 		pickup_nodes[pid]["ring"].visible = on
+	for piece: String in piece_nodes:
+		var gone: bool = world.pieces_gone.has(piece)
+		var a: float = float(world.piece_alpha.get(piece, 1.0))
+		for n: Sprite2D in piece_nodes[piece]:
+			n.visible = not gone
+			n.modulate.a = a
+	for cid: String in clear_rings:
+		clear_rings[cid].visible = world.clear_wanted.has(cid) and not world.pieces_gone.has(cid)
 	for sid: String in scent_nodes:
 		var sc: Sprite2D = scent_nodes[sid]
 		sc.visible = world.scent_wanted.has(sid)
@@ -679,6 +707,15 @@ func sync(dt: float = 0.0) -> void:
 		for marks: Dictionary in [rank_marks, patrol_marks]:
 			if marks.has(PLAYER_ID):
 				marks[PLAYER_ID].visible = false
+
+
+## Remembers `node` as part of piece `piece` (Part E: debris, claw marks).
+func _add_piece(piece: String, node: Sprite2D) -> void:
+	if piece == "":
+		return
+	if not piece_nodes.has(piece):
+		piece_nodes[piece] = []
+	piece_nodes[piece].append(node)
 
 
 ## Adds `node` to the y-sorted layer (with props, trunks and cats).
@@ -1213,6 +1250,11 @@ func focus_head() -> Vector2:
 		"stone":
 			var st: Dictionary = world.stones.by_id(world.focus_id.trim_prefix(world.STONE_PREFIX))
 			return st["pos"] + Vector2(0, -4)
+		"clear":
+			# Over the debris, or over the middle of the scratched patch.
+			var cs: Dictionary = world.clear_by_id(world.focus_id.trim_prefix(world.CLEAR_PREFIX))
+			var r: Rect2 = cs["rect"]
+			return Vector2(r.get_center().x, r.position.y - (6.0 if cs["kind"] == "debris" else 0.0))
 	return Vector2.ZERO
 
 

@@ -58,6 +58,12 @@ func picked(id: String) -> bool:
 ## None while the story needs Fern elsewhere (Story.blocks_patrols()), and
 ## never with a cat the story has taken away (Story.absent()).
 func prepare_offer() -> void:
+	# The rebuild (Part E): the pile wants prey, so a set hunting patrol.
+	var set_one: Dictionary = Story.rebuild_patrol()
+	if not set_one.is_empty() and not patrol.is_active():
+		patrol.set_offer(set_one)
+		sync()
+		return
 	if Story.blocks_patrols() and not patrol.is_active():
 		patrol.decline()
 		sync()

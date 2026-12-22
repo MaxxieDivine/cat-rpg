@@ -185,6 +185,24 @@ var pickups: Array[Dictionary] = []
 var pickups_wanted: Dictionary = {}
 const PICKUP_PREFIX := "pickup:"
 var _peeling := ""
+## Places to clear while rebuilding (Part E; layout "clear_spots": {"id",
+## "kind" (debris / scratch), "pos", "size", "presses", "talk_radius"});
+## only those in `clear_wanted` (id -> presses done; game.gd fills it) take
+## focus (id "clear:<id>", kind "clear"). Interact is an action ("drag"
+## for debris, drag_s; "smooth" for scratched ground, smooth_s per press),
+## then a "clear" event names the spot; game.gd counts it (rebuild.gd).
+var clear_spots: Array[Dictionary] = []
+var clear_wanted: Dictionary = {}
+const CLEAR_PREFIX := "clear:"
+var drag_s := 0.8
+var smooth_s := 0.4
+var _clearing := ""
+## Pieces of the camp the rebuild takes away (props and ground decals with a
+## layout "piece": debris, claw marks, bones): ids gone now (remove_piece():
+## not drawn, not solid) and how much of each is still showing (0..1; the
+## claw marks fade as the ground is smoothed). The view reads both.
+var pieces_gone: Dictionary = {}
+var piece_alpha: Dictionary = {}
 ## What Fern can carry and which of it is prey (tuning.json "carry").
 var prey_items: Array = ["mouse"]
 var eat_s := 1.6
@@ -311,6 +329,8 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 	var nd: Dictionary = t.get("needs", {})
 	eat_s = float(nd.get("eat_s", eat_s))
 	mark_s = float(t.get("patrol", {}).get("mark_s", mark_s))
+	drag_s = float(t.get("rebuild", {}).get("drag_s", drag_s))
+	smooth_s = float(t.get("rebuild", {}).get("smooth_s", smooth_s))
 	prey_items = t.get("carry", {}).get("prey", prey_items)
 	drink_s = float(nd.get("drink_s", drink_s))
 
@@ -406,6 +426,11 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 		pickups.append({"id": str(pk.get("id", "")), "item": str(pk.get("item", "")), "pos": ppos,
 			"rect": Rect2(ppos - Vector2(6, 2), Vector2(12, 4)), "talk_radius": float(pk.get("talk_radius", 12)),
 			"hold_s": float(pk.get("hold_s", 0.0))})
+	for cs: Dictionary in w.get("clear_spots", []):
+		var cpos := _vec(cs.get("pos", [0, 0]))
+		clear_spots.append({"id": str(cs.get("id", "")), "kind": str(cs.get("kind", "debris")), "pos": cpos,
+			"rect": footprint_rect(cpos, _vec(cs.get("size", [16, 6]))), "talk_radius": float(cs.get("talk_radius", 10)),
+			"presses": maxi(1, int(cs.get("presses", 1)))})
 	var mk: Dictionary = w.get("markers", {})
 	for n: String in mk:
 		markers[n] = _vec(mk[n])
@@ -418,7 +443,7 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 	_rebuild_solids()
 
 	for g: Dictionary in w.get("ground", []):
-		ground.append({"art": str(g.get("art", "")), "pos": _vec(g.get("pos", [0, 0])), "flip": bool(g.get("flip", false))})
+		ground.append({"art": str(g.get("art", "")), "pos": _vec(g.get("pos", [0, 0])), "flip": bool(g.get("flip", false)), "piece": str(g.get("piece", ""))})
 
 	var tg: Dictionary = w.get("tall_grass", {})
 	rng.seed = int(tg.get("seed", 0))
@@ -806,6 +831,7 @@ func _add_prop(pr: Dictionary, types: Dictionary) -> void:
 		"trunk": bool(spec.get("trunk", true)),
 		"solid": bool(spec.get("solid", true)),
 		"lift": float(spec.get("lift", 0)),
+		"piece": str(spec.get("piece", "")),
 	}
 	if spec.has("canopy"):
 		prop["canopy"] = str(spec["canopy"])
@@ -817,6 +843,7 @@ func _add_prop(pr: Dictionary, types: Dictionary) -> void:
 			_prop_solids.append(Rect2(prop["pos"] + Vector2(float(r[0]), float(r[1])), Vector2(float(r[2]), float(r[3]))))
 	elif prop["solid"]:
 		_prop_solids.append(prop["rect"])
+		prop["solid_rects"] = [prop["rect"]]
 
 
 ## Trees all round the meadow, so the edge is a wood, not a cliff: a row
@@ -1034,6 +1061,10 @@ func step(dt: float, move: Vector2, run: bool, crouch: bool = false) -> Array[Di
 			if action == "peel" and _peeling != "":
 				events.append_array(_pick_up(pickup_by_id(_peeling)))
 				_peeling = ""
+			if (action == "drag" or action == "smooth") and _clearing != "":
+				var cs := clear_by_id(_clearing)
+				events.append({"type": "clear", "id": _clearing, "kind": cs.get("kind", ""), "pos": cs.get("pos", player_pos)})
+				_clearing = ""
 			action = ""
 			_update_focus()
 	_step_npcs(dt)
@@ -1113,6 +1144,38 @@ func pickup_by_id(pid: String) -> Dictionary:
 		if pk["id"] == pid and pid != "":
 			return pk
 	return {}
+
+
+func clear_by_id(cid: String) -> Dictionary:
+	for cs in clear_spots:
+		if cs["id"] == cid and cid != "":
+			return cs
+	return {}
+
+
+## Takes the camp's piece `piece` away (debris dragged aside, smoothed
+## ground, the bones by the pile): its props and decals are no longer drawn
+## (the view hides them) and no longer solid; a clear spot of that id no
+## longer wants clearing.
+func remove_piece(piece: String) -> void:
+	if piece == "" or pieces_gone.has(piece):
+		return
+	pieces_gone[piece] = true
+	piece_alpha[piece] = 0.0
+	clear_wanted.erase(piece)
+	for pr: Dictionary in props:
+		if pr.get("piece", "") == piece:
+			for r in pr.get("solid_rects", []):
+				_prop_solids.erase(r)
+			pr["solid_rects"] = []
+	_rebuild_solids()
+	_update_focus()
+
+
+## How much of piece `piece` still shows (0..1): a scratch fades as it is
+## smoothed.
+func set_piece_alpha(piece: String, a: float) -> void:
+	piece_alpha[piece] = clampf(a, 0.0, 1.0)
 
 
 ## Fern takes pickup `pk` in her mouth: it's gone from the ground.
@@ -1262,6 +1325,14 @@ func interact(needs = null) -> Array[Dictionary]:
 		return []
 	if focus_id.begins_with(STONE_PREFIX):
 		return hop(focus_id.trim_prefix(STONE_PREFIX))
+	if focus_id.begins_with(CLEAR_PREFIX):
+		# Dragging debris aside or smoothing the ground: Fern's paws, so
+		# carrying something doesn't stop her.
+		var cs := clear_by_id(focus_id.trim_prefix(CLEAR_PREFIX))
+		_clearing = cs["id"]
+		var kind := "drag" if cs["kind"] == "debris" else "smooth"
+		_begin_action(kind, drag_s if kind == "drag" else smooth_s, cs["pos"])
+		return [{"type": "clearing", "id": cs["id"], "kind": cs["kind"], "pos": cs["pos"]}]
 	if focus_id.begins_with(PICKUP_PREFIX):
 		var pk := pickup_by_id(focus_id.trim_prefix(PICKUP_PREFIX))
 		if carrying() != "":
@@ -1367,6 +1438,8 @@ func focus_kind() -> String:
 		return "pickup"
 	if focus_id.begins_with(STONE_PREFIX):
 		return "stone"
+	if focus_id.begins_with(CLEAR_PREFIX):
+		return "clear"
 	if not spot_by_id(focus_id).is_empty():
 		return "spot"
 	return "npc"
@@ -1837,6 +1910,13 @@ func _update_focus() -> void:
 		var d := distance_to_rect(pk["rect"])
 		if d <= pk["talk_radius"] and d < best_d:
 			best = PICKUP_PREFIX + str(pk["id"])
+			best_d = d
+	for cs in clear_spots:
+		if not clear_wanted.has(cs["id"]) or pieces_gone.has(cs["id"]):
+			continue
+		var d := distance_to_rect(cs["rect"])
+		if d <= cs["talk_radius"] and d < best_d:
+			best = CLEAR_PREFIX + str(cs["id"])
 			best_d = d
 	for ss in scent_spots:
 		if scent_wanted.get(ss["id"], true):

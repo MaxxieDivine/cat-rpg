@@ -8,7 +8,8 @@ extends RefCounted
 ## "flags" {flag: value}, "needs" {"hunger", "thirst"}, "time" (0..1),
 ## "story" (Story save data: border_patrols), "area", "spawn" or "pos" +
 ## "facing", "wake" (strings.json key: arrive through a fade with it),
-## "damage" [camp damage ids] (base ones too)}.
+## "damage" [camp damage ids] (base ones too), "repair" [camp damage ids
+## mended again, after "damage": base ones too)}.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const PATH := "res://data/scene_select.json"
@@ -55,14 +56,19 @@ func resolved(id: String) -> Dictionary:
 		return {}
 	var flags := {}
 	var damage: Array = []
+	var repair: Array = []
 	for p in chain:
 		flags.merge(p.get("flags", {}), true)
 		for d in p.get("damage", []):
 			if not damage.has(d):
 				damage.append(d)
+		for d in p.get("repair", []):
+			if not repair.has(d):
+				repair.append(d)
 	var out: Dictionary = chain[-1].duplicate(true)
 	out["flags"] = flags
 	out["damage"] = damage
+	out["repair"] = repair
 	return out
 
 
@@ -73,6 +79,8 @@ static func apply_flags(p: Dictionary, state) -> void:
 	if "damage" in state:
 		for id in p.get("damage", []):
 			state.damage.damage(str(id))
+		for id in p.get("repair", []):
+			state.damage.repair(str(id))
 
 
 ## Problems with the presets (tests): duplicate or empty ids, unknown base,
