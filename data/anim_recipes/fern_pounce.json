@@ -1,0 +1,23 @@
+{
+	"_note": "Fern's pounce, a one-shot: from standing she sinks into the crouch of her stretch, holds it with a twitch of the tail tip, pushes off (run 1), flies (run 2 and 3, lifted), lands front paws first (run 4 to 6), sinks into the crouch again and stands. Run frames are shifted so her body stays near the middle of the frame; move_px is how far the sprite travels on that tick so planted feet stay put. Run 2's stray blue pixel under her belly is tucked under the body. See tools/compose_anim.gd.",
+	"cat": "fern",
+	"anim": "pounce",
+	"fps": 10,
+	"steps": [
+		{"from": "idle", "frame": 0, "ticks": 3},
+		{"from": "stretch", "frame": 1, "ticks": 2},
+		{"from": "stretch", "frame": 1, "ticks": 2, "regions": [{"rect": [15, 26, 2, 4], "by": [-1, 0]}]},
+		{"from": "stretch", "frame": 1, "ticks": 2},
+		{"from": "stretch", "frame": 1, "ticks": 2, "regions": [{"rect": [15, 26, 2, 4], "by": [-1, 0]}]},
+		{"from": "stretch", "frame": 1, "ticks": 1},
+		{"from": "run", "frame": 1, "shift": [4, 0], "move_px": 3},
+		{"from": "run", "frame": 2, "shift": [2, -2], "air": true, "move_px": 5, "regions": [{"rect": [24, 29, 2, 2], "by": [0, -3], "under": true}]},
+		{"from": "run", "frame": 3, "shift": [-2, -4], "air": true, "move_px": 6},
+		{"from": "run", "frame": 3, "shift": [-2, -3], "air": true, "move_px": 5},
+		{"from": "run", "frame": 4, "shift": [-3, 0], "move_px": 4},
+		{"from": "run", "frame": 5, "shift": [-3, 0], "move_px": 3},
+		{"from": "run", "frame": 6, "move_px": 1},
+		{"from": "stretch", "frame": 1, "ticks": 3},
+		{"from": "idle", "frame": 0, "ticks": 4}
+	]
+}

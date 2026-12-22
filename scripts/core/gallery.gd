@@ -11,6 +11,9 @@ extends RefCounted
 ## portrait and voice) and animations (data/cats.json), in speakers.json
 ## order. Unnamed extras (sleepers, captives, the rogue placeholders, the
 ## fox) have no speaker entry and stay out.
+## New animations: every cats.json anim built by tools/compose_anim.gd (it
+## has a "recipe"), with the anims its recipe takes frames from, so the
+## Animations tab can play new and old side by side.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const Areas := preload("res://scripts/core/areas.gd")
@@ -96,4 +99,32 @@ func cats() -> Array[Dictionary]:
 			"voice": sp.get("voice", {}),
 			"anims": anims,
 		})
+	return out
+
+
+## [{"id" ("<cat>.<anim>"), "cat", "anim", "name" (the cat's speaker name,
+## may hold a {name_<id>} placeholder), "sources" (anim names the recipe
+## takes frames from, in the order it first uses them)}], cats.json order.
+func new_anims() -> Array[Dictionary]:
+	var specs: Dictionary = _cats.get("cats", {})
+	var out: Array[Dictionary] = []
+	for id: String in specs:
+		var anims: Dictionary = specs[id].get("anims", {})
+		for n: String in anims:
+			var a: Dictionary = anims[n]
+			if not a.has("recipe"):
+				continue
+			var sources: Array[String] = []
+			var recipe := JsonData.load_dict(str(a["recipe"]))
+			for step: Dictionary in recipe.get("steps", []):
+				var from := str(step.get("from", ""))
+				if from != "" and anims.has(from) and not sources.has(from):
+					sources.append(from)
+			out.append({
+				"id": "%s.%s" % [id, n],
+				"cat": id,
+				"anim": n,
+				"name": str(_speakers.get(id, {}).get("name", id.capitalize())),
+				"sources": sources,
+			})
 	return out

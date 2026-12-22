@@ -28,6 +28,9 @@ func _initialize() -> void:
 			if cat["anims"][anim].has("recolor"):
 				# This one anim is a recoloured placeholder (recolor_cats.gd).
 				continue
+			if cat["anims"][anim].has("recipe"):
+				# Built from the cat's own frames (compose_anim.gd).
+				continue
 			var file: String = cat["anims"][anim]["file"]
 			var src := "%s/%s/%s-%s.png" % [pack, cat["pack"], cat["pack"], file]
 			ok = _copy(src, "res://art/cats/%s_%s.png" % [id, anim]) and ok

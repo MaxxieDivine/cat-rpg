@@ -10,8 +10,14 @@ extends Control
 ##   A tap opens the cat's page: the cat big, a button per animation, the
 ##   portrait (or the placeholder face's colour while there's no painting),
 ##   name plate, Hear voice, and Previous / Next to flip through the cats.
-## New areas and cats show up by themselves: the lists come from areas.json,
-## speakers.json and cats.json.
+## - Animations: one page per animation built from existing frames
+##   (tools/compose_anim.gd; a cats.json anim with a "recipe"): the new
+##   animation on a grass stage beside each animation it takes frames from,
+##   all playing at game speed (walk and run at the player's speeds), with
+##   the frame showing under each; Slow plays them at a quarter speed;
+##   Previous / Next flip through them.
+## New areas, cats and animations show up by themselves: the lists come from
+## areas.json, speakers.json and cats.json.
 ## Area pictures are drawn once per run, one per frame or two, by a real
 ## WorldView in a throwaway SubViewport, then kept (static `thumbs`). Until
 ## one is ready (and always in headless runs, which can't render) the tile
@@ -37,6 +43,7 @@ const GameStrings := preload("res://scripts/core/game_strings.gd")
 ## Smallest tile widths (UI units) and the gap between tiles.
 const AREA_TILE_MIN := 180.0
 const CAT_TILE_MIN := 120.0
+const TABS: Array[String] = ["areas", "cats", "anims"]
 const GAP := 8.0
 ## The name strip under a tile's picture.
 const NAME_H := 24.0
@@ -45,12 +52,21 @@ const VOICE_BLIPS := 5
 const VOICE_GAP_S := 0.11
 ## A one-shot animation on the cat page plays again after this pause (s).
 const REPLAY_S := 0.8
+## Speed of the Animations tab while Slow is on.
+const SLOW_SPEED := 0.25
+## Art px a stage must show above the feet (a pounce at its highest) and
+## across (the tail to the nose).
+const STAGE_ART_H := 22.0
+const STAGE_ART_W := 40.0
+## The caption strip at the top of a stage and the frame line at its foot.
+const CAPTION_H := 22.0
+const COUNTER_H := 20.0
 
 ## Area id -> the picture drawn of it (kept for the whole run).
 static var thumbs: Dictionary = {}
 ## Where the gallery was last left, so coming back from a visit lands there.
 static var last_tab := "areas"
-static var last_page := {"areas": 0, "cats": 0}
+static var last_page := {"areas": 0, "cats": 0, "anims": 0}
 
 var metrics
 var tuning: Dictionary
@@ -58,7 +74,8 @@ var palette: Dictionary
 var data
 var area_list: Array[Dictionary] = []
 var cat_list: Array[Dictionary] = []
-## "areas" or "cats".
+var anim_list: Array[Dictionary] = []
+## "areas", "cats" or "anims" (on the anims tab `page` is the animation shown).
 var tab := "areas"
 var page := 0
 var pages := 1
@@ -89,6 +106,14 @@ var voice_button: Button
 var cat_prev: Button
 var cat_next: Button
 var cat_count: Label
+## Animations tab parts. stages: one per animation shown, the new one first:
+## {"anim", "panel", "sprite", "caption", "counter", "speed" (px/s for a
+## walked anim, else 0), "dist", "replay", "shown" (frame on the counter)}.
+var anim_page: Control
+var anim_title: Label
+var slow_button: Button
+var slow := false
+var stages: Array[Dictionary] = []
 var voice: Node
 ## For tests: how many area pictures were drawn this run.
 var thumbs_drawn := 0
@@ -121,6 +146,7 @@ func _ready() -> void:
 	data = GalleryData.new(_areas_core)
 	area_list = data.areas()
 	cat_list = data.cats()
+	anim_list = data.new_anims()
 
 	var dim := ColorRect.new()
 	dim.name = "Backdrop"
@@ -133,7 +159,7 @@ func _ready() -> void:
 	title_label.text = GameStrings.text("gallery.title")
 	back_button = _button("Back", GameStrings.text("gallery.back"))
 	back_button.pressed.connect(go_back)
-	for t in ["areas", "cats"]:
+	for t in TABS:
 		var b := _button("Tab_" + t, GameStrings.text("gallery." + t))
 		b.toggle_mode = true
 		b.pressed.connect(func() -> void: show_tab(t))
@@ -144,6 +170,7 @@ func _ready() -> void:
 	next_button.pressed.connect(func() -> void: show_page(page + 1))
 	page_label = _label("Page", 16)
 	_build_cat_page()
+	_build_anim_page()
 
 	voice = Voice.new()
 	add_child(voice)
@@ -151,7 +178,7 @@ func _ready() -> void:
 	for a in area_list:
 		if not thumbs.has(a["id"]):
 			_thumb_queue.append(a["id"])
-	tab = last_tab if last_tab in ["areas", "cats"] else "areas"
+	tab = last_tab if last_tab in TABS else "areas"
 	page = int(last_page.get(tab, 0))
 	_refresh()
 
@@ -197,7 +224,7 @@ func _min_target() -> float:
 ## Shows the areas or the cats, from their first page (or the page last
 ## left on that tab).
 func show_tab(t: String) -> void:
-	if t != "areas" and t != "cats":
+	if not t in TABS:
 		return
 	cat_index = -1
 	if t != tab:
@@ -221,7 +248,12 @@ func _remember() -> void:
 
 
 func items() -> Array[Dictionary]:
-	return area_list if tab == "areas" else cat_list
+	match tab:
+		"areas":
+			return area_list
+		"anims":
+			return anim_list
+	return cat_list
 
 
 func open_area(id: String) -> void:
@@ -267,6 +299,11 @@ func go_back() -> void:
 func _focus_first() -> void:
 	if not tiles.is_empty():
 		tiles[0].grab_focus()
+	elif tab == "anims" and cat_index < 0 and is_inside_tree():
+		# Keep the focus on Previous / Next / Slow while flipping.
+		var owner := get_viewport().gui_get_focus_owner() as BaseButton
+		if owner == null or not owner.is_visible_in_tree() or owner.disabled:
+			(next_button if next_button.visible and not next_button.disabled else slow_button).grab_focus()
 
 
 func _refresh() -> void:
@@ -277,6 +314,9 @@ func _refresh() -> void:
 	if on_cat:
 		_show_cat()
 	_rebuild_tiles()
+	anim_page.visible = tab == "anims" and not on_cat
+	if anim_page.visible:
+		_show_anim()
 	layout(metrics)
 
 
@@ -296,6 +336,11 @@ func _per_page() -> int:
 
 func _rebuild_tiles() -> void:
 	_clear_tiles()
+	if tab == "anims":
+		# No tiles: one animation per page.
+		pages = maxi(1, anim_list.size())
+		page = clampi(page, 0, pages - 1)
+		return
 	if cat_index >= 0 or metrics == null:
 		return
 	var list := items()
@@ -506,6 +551,175 @@ func hear_voice() -> void:
 	_voice_t = 0.0
 
 
+# --- The Animations tab ---------------------------------------------------
+
+func _build_anim_page() -> void:
+	anim_page = Control.new()
+	anim_page.name = "AnimPage"
+	anim_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anim_page.visible = false
+	add_child(anim_page)
+	anim_title = Label.new()
+	anim_title.name = "AnimTitle"
+	anim_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anim_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	anim_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style(anim_title, 22)
+	anim_title.add_theme_color_override("font_color", _paper())
+	anim_page.add_child(anim_title)
+	slow_button = _button("Slow", GameStrings.text("gallery.slow"))
+	remove_child(slow_button)
+	anim_page.add_child(slow_button)
+	slow_button.toggle_mode = true
+	slow_button.toggled.connect(func(on: bool) -> void: slow = on)
+
+
+func current_anim() -> Dictionary:
+	if tab != "anims" or cat_index >= 0 or anim_list.is_empty():
+		return {}
+	return anim_list[clampi(page, 0, anim_list.size() - 1)]
+
+
+func _anim_label(n: String) -> String:
+	return GameStrings.text("gallery.anim." + n) if GameStrings.has("gallery.anim." + n) else n.capitalize()
+
+
+## Builds the stages for the animation on this page: the new one, then
+## each animation it takes frames from.
+func _show_anim() -> void:
+	for st in stages:
+		anim_page.remove_child(st["panel"])
+		(st["panel"] as Node).queue_free()
+	stages.clear()
+	var a := current_anim()
+	if a.is_empty():
+		anim_title.text = ""
+		return
+	anim_title.text = "%s: %s" % [GameState.format_text(str(a["name"])), _anim_label(str(a["anim"]))]
+	var names: Array[String] = [str(a["anim"])]
+	names.append_array(a["sources"])
+	var grass = palette.get("grass", "#67a752")
+	var player: Dictionary = tuning.get("player", {})
+	for i in names.size():
+		var n: String = names[i]
+		var panel := Panel.new()
+		panel.name = "Stage_" + n
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.clip_contents = true
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(str(grass[0] if grass is Array else grass))
+		sb.set_corner_radius_all(6)
+		if i == 0:
+			sb.border_color = _paper()
+			sb.set_border_width_all(2)
+		panel.add_theme_stylebox_override("panel", sb)
+		anim_page.add_child(panel)
+		var spr: Sprite2D = CatAnim.new()
+		spr.name = "Cat"
+		spr.setup(str(a["cat"]))
+		panel.add_child(spr)
+		var caption := _stage_label("Caption", 15)
+		caption.text = GameStrings.text("gallery.anim_new" if i == 0 else "gallery.anim_from", {"name": _anim_label(n)})
+		panel.add_child(caption)
+		var counter := _stage_label("Counter", 12)
+		panel.add_child(counter)
+		var speed := 0.0
+		if spr.has_anim(n) and float(spr.anims[n]["stride_px"]) > 0.0:
+			speed = float(player.get("run_speed" if n == "run" else "walk_speed", 70))
+		spr.play(n, true)
+		stages.append({"anim": n, "panel": panel, "sprite": spr, "caption": caption, "counter": counter, "speed": speed, "dist": 0.0, "replay": -1.0, "shown": -1})
+		_update_counter(stages[-1])
+
+
+func _stage_label(n: String, size: int) -> Label:
+	var l := Label.new()
+	l.name = n
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_style(l, size)
+	l.add_theme_color_override("font_color", _paper())
+	l.add_theme_color_override("font_outline_color", Color(str(palette.get("ui", {}).get("ink", "#1c1824"))))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+
+## Time-driven anims step (one-shots play again after REPLAY_S); walked
+## anims (walk, run) show the frame for the distance the player would cover.
+func _step_stages(dt: float) -> void:
+	for st in stages:
+		var spr: Sprite2D = st["sprite"]
+		var n: String = st["anim"]
+		if float(st["speed"]) > 0.0:
+			st["dist"] = float(st["dist"]) + float(st["speed"]) * dt
+			spr.show_stride(n, st["dist"])
+		else:
+			spr.step(dt)
+			if spr.finished():
+				if float(st["replay"]) < 0.0:
+					st["replay"] = REPLAY_S
+				st["replay"] = float(st["replay"]) - dt
+				if float(st["replay"]) <= 0.0:
+					spr.play(n, true)
+					st["replay"] = -1.0
+		_update_counter(st)
+
+
+func _update_counter(st: Dictionary) -> void:
+	var spr: Sprite2D = st["sprite"]
+	var f: int = spr.current_frame()
+	if f == int(st["shown"]):
+		return
+	st["shown"] = f
+	var a: Dictionary = spr.anims.get(st["anim"], {})
+	var fps: float = float(a.get("fps", 8.0))
+	if float(st["speed"]) > 0.0:
+		fps = float(st["speed"]) / float(a["stride_px"])
+	(st["counter"] as Label).text = GameStrings.text("gallery.anim_frame", {"fps": str(snappedf(fps, 0.1)).trim_suffix(".0"), "n": f + 1, "of": int(a.get("frames", 1))})
+
+
+func _place_anim_page(m) -> void:
+	var safe: Rect2 = m.safe_rect
+	var tall := _min_target()
+	var inset := float(tuning.get("ui", {}).get("button_inset", 12))
+	var top := safe.position.y + inset * 0.5 + tall + GAP + 4.0
+	var left := safe.position.x + inset
+	var w := safe.size.x - inset * 2.0
+	anim_page.position = Vector2.ZERO
+	anim_page.size = m.ui_size
+	var by := safe.end.y - inset * 0.5 - tall
+	# Slow sits at the right of the footer (Previous / n / Next are centred).
+	var sw := maxf(tall * 2.0, slow_button.get_combined_minimum_size().x + 16.0)
+	slow_button.size = Vector2(sw, tall)
+	slow_button.position = m.snap(Vector2(left + w - sw, by))
+	anim_title.position = m.snap(Vector2(left, top))
+	anim_title.size = Vector2(w, 30)
+	var stop := top + 30.0 + GAP
+	var h := by - GAP - stop
+	var n := maxi(1, stages.size())
+	var stw := floorf((w - GAP * (n - 1)) / n)
+	var ppu: float = m.px_per_unit.y
+	var inner := h - CAPTION_H - COUNTER_H - 8.0
+	var k := maxi(1, int(minf(inner * ppu / STAGE_ART_H, stw * ppu / STAGE_ART_W)))
+	for i in stages.size():
+		var st: Dictionary = stages[i]
+		var panel: Panel = st["panel"]
+		panel.position = m.snap(Vector2(left + i * (stw + GAP), stop))
+		panel.size = Vector2(stw, h)
+		var cap: Label = st["caption"]
+		cap.position = Vector2(4, 2)
+		cap.size = Vector2(stw - 8.0, CAPTION_H)
+		var cnt: Label = st["counter"]
+		cnt.position = Vector2(4, h - COUNTER_H - 2.0)
+		cnt.size = Vector2(stw - 8.0, COUNTER_H)
+		var spr: Sprite2D = st["sprite"]
+		spr.scale = Vector2(k, k) / m.px_per_unit
+		# Feet a little above the frame line, the cat centred.
+		var feet := panel.position + Vector2(stw / 2.0, h - COUNTER_H - 6.0)
+		spr.position = m.snap(feet) - panel.position
+
+
 # --- Layout --------------------------------------------------------------
 
 ## The tile grid for this tab in the space between the header and footer:
@@ -556,16 +770,16 @@ func layout(m) -> void:
 	back_button.size = Vector2(maxf(tall * 2.0, back_button.get_combined_minimum_size().x + 16.0), tall)
 	back_button.position = m.snap(Vector2(safe.position.x + inset, y))
 	var tw := maxf(tall * 2.2, 110.0)
-	var tabs_w := tw * 2.0 + GAP
+	var tabs_w := tw * TABS.size() + GAP * (TABS.size() - 1)
 	var tx := safe.get_center().x - tabs_w / 2.0
 	tx = maxf(tx, back_button.position.x + back_button.size.x + GAP)
-	for t in ["areas", "cats"]:
+	for t in TABS:
 		var b: Button = tab_buttons[t]
 		b.size = Vector2(tw, tall)
 		b.position = m.snap(Vector2(tx, y))
 		tx += tw + GAP
 	title_label.visible = false
-	if cat_index < 0 and tiles.is_empty() and not items().is_empty():
+	if cat_index < 0 and tab != "anims" and tiles.is_empty() and not items().is_empty():
 		_rebuild_tiles()
 	var g := _grid()
 	var r: Rect2 = g["rect"]
@@ -601,6 +815,11 @@ func layout(m) -> void:
 		next_button.disabled = page >= pages - 1
 	if cat_index >= 0:
 		_place_cat_page(m)
+	elif tab == "anims":
+		_place_anim_page(m)
+		if _want_focus and is_inside_tree():
+			_want_focus = false
+			_focus_first()
 
 
 func _place_tile(b: Button, ts: Vector2) -> void:
@@ -711,6 +930,8 @@ func _process(dt: float) -> void:
 			if _replay_t <= 0.0:
 				cat_big.play(cat_big.anim, true)
 				_replay_t = -1.0
+	if anim_page.visible:
+		_step_stages(dt * (SLOW_SPEED if slow else 1.0))
 	if _voice_left > 0:
 		_voice_t -= dt
 		if _voice_t <= 0.0:
@@ -813,5 +1034,8 @@ func stats() -> Dictionary:
 		"pages": pages,
 		"tiles": tiles.map(func(t: Button) -> String: return str(t.name).trim_prefix("Tile_")),
 		"cat": str(current_cat().get("id", "")),
+		"anim": str(current_anim().get("id", "")),
+		"stages": stages.map(func(st: Dictionary) -> String: return str(st["anim"])),
+		"slow": slow,
 		"thumbs": thumbs.keys(),
 	}

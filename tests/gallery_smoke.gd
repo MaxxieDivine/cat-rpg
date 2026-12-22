@@ -14,6 +14,10 @@ extends "res://tests/test_base.gd"
 ##   cat page closes it, Esc on the tiles goes back to scene select;
 ## - gamepad: East goes back;
 ## - small phone: every tile fits and nothing overlaps;
+## - animations by touch: the Animations tab shows each new animation beside
+##   the ones it takes frames from (a stage each, side by side in the safe
+##   area, crisp), all playing; Next / Previous flip through them; Slow
+##   slows them; on a small phone too;
 ## - with a display: each area tile gets a real drawing of its area, and
 ##   cats are drawn at whole device pixels per art pixel.
 ## With a display (--shots=<dir>) it saves screenshots (gallery_*).
@@ -31,7 +35,7 @@ const DESKTOP := ["desktop", Vector2i(1280, 720), 1.0, [0.0, 0.0, 0.0, 0.0], fal
 
 func before_each() -> void:
 	GalleryView.last_tab = "areas"
-	GalleryView.last_page = {"areas": 0, "cats": 0}
+	GalleryView.last_page = {"areas": 0, "cats": 0, "anims": 0}
 
 
 func after_each() -> void:
@@ -232,6 +236,77 @@ func test_small_phone_tiles_fit() -> void:
 	_close(app)
 
 
+func test_animations_by_touch_new_beside_old() -> void:
+	var app: Control = await _gallery(TARGET_PHONE)
+	var g: Control = app.gallery
+	await _tap_button(app, _center(g.tab_buttons["anims"]))
+	await _frames(2)
+	check_eq(g.tab, "anims", "the Animations tab")
+	var list := GalleryData.new().new_anims()
+	check(list.size() >= 3, "Fern's three new animations are listed")
+	check_eq(g.pages, list.size(), "a page per new animation")
+	check(g.tiles.is_empty(), "no tiles on this tab")
+	for i in list.size():
+		var a: Dictionary = list[i]
+		var want: Array = [a["anim"]]
+		want.append_array(a["sources"])
+		check_eq(g.stats()["anim"], a["id"], "page %d shows %s" % [i, a["id"]])
+		check_eq(g.stats()["stages"], want, "%s: the new one first, then what it's made from" % a["id"])
+		_check_stages(app, g, "phone %s" % a["id"])
+		var before: Array = g.stages.map(func(st: Dictionary) -> int: return (st["sprite"] as Sprite2D).current_frame())
+		await _until(func() -> bool:
+			for j in g.stages.size():
+				if (g.stages[j]["sprite"] as Sprite2D).current_frame() == before[j]:
+					return false
+			return true, 4000)
+		for j in g.stages.size():
+			check((g.stages[j]["sprite"] as Sprite2D).current_frame() != before[j], "%s: %s plays" % [a["id"], g.stages[j]["anim"]])
+		check(str((g.stages[0]["counter"] as Label).text).contains("/"), "%s: the frame shows" % a["id"])
+		await _shot(app, "gallery_phone_anim_%s" % str(a["anim"]))
+		if i < list.size() - 1:
+			check(g.next_button.visible and not g.next_button.disabled, "Next to the next animation")
+			await _tap_button(app, _center(g.next_button))
+			await _frames(2)
+	check(g.next_button.disabled, "Next stops at the last")
+	await _tap_button(app, _center(g.prev_button))
+	await _frames(2)
+	check_eq(g.page, list.size() - 2, "Previous goes back one")
+	# Slow: a quarter of the speed.
+	g.show_page(0)
+	await _frames(1)
+	await _tap_button(app, _center(g.slow_button))
+	await _frames(1)
+	check(g.slow and g.slow_button.button_pressed, "Slow is on")
+	var spr: Sprite2D = g.stages[0]["sprite"]
+	spr.play(spr.anim, true)
+	g._step_stages(0.0)
+	g._process(1.0 / float(spr.anims[spr.anim]["fps"]) * 2.0)
+	check_eq(spr.current_frame(), 0, "two frames' time moves a slowed animation half a frame")
+	await _tap_button(app, _center(g.slow_button))
+	await _frames(1)
+	check(not g.slow, "Slow off again")
+	# Back to the tab after a trip to scene select.
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+	check(app.gallery == null and app.scene_select.is_open, "Esc: scene select")
+	app.open_screen("gallery")
+	await _frames(3)
+	check_eq(app.gallery.tab, "anims", "the gallery opens on the Animations tab again")
+	_close(app)
+
+
+func test_small_phone_animations_fit() -> void:
+	var app: Control = await _gallery(SMALL_PHONE)
+	var g: Control = app.gallery
+	g.show_tab("anims")
+	for p in g.pages:
+		g.show_page(p)
+		await _frames(1)
+		_check_stages(app, g, "small phone page %d" % p)
+	await _shot(app, "gallery_small_phone_anim")
+	_close(app)
+
+
 func test_pages_when_tiles_dont_fit() -> void:
 	var app: Control = await _gallery(SMALL_PHONE)
 	var g: Control = app.gallery
@@ -328,6 +403,37 @@ func _check_crisp_cats(app: Control, g: Control) -> void:
 		check(absf(k - roundf(k)) < 0.01 and k >= 1.0, "%s: whole device pixels per art pixel (%s)" % [t.name, k])
 		var px: Vector2 = app.metrics.ui_to_px(t.position + spr.position)
 		check(px.distance_to(px.round()) < 0.02, "%s: on a whole device pixel" % t.name)
+
+
+## The Animations tab's stages: in the safe area under the title, side by
+## side without overlapping, clear of the footer, the cats crisp.
+func _check_stages(app: Control, g: Control, what: String) -> void:
+	check(not g.stages.is_empty(), "%s: stages show" % what)
+	var rects: Array[Rect2] = []
+	var header_bottom: float = g.back_button.position.y + g.back_button.size.y
+	for st: Dictionary in g.stages:
+		var panel: Panel = st["panel"]
+		var r := panel.get_global_rect()
+		check(app.metrics.safe_rect.grow(0.5).encloses(r), "%s: %s in the safe area" % [what, panel.name])
+		check(r.position.y >= header_bottom, "%s: %s below the header" % [what, panel.name])
+		check(r.size.x >= 48.0 and r.size.y >= 80.0, "%s: %s big enough to see" % [what, panel.name])
+		for b: Control in [g.slow_button, g.prev_button, g.next_button]:
+			if b.visible:
+				check(not r.intersects(b.get_global_rect()), "%s: %s clear of %s" % [what, panel.name, b.name])
+		for o in rects:
+			check(not r.grow(-0.5).intersects(o), "%s: %s overlaps no other stage" % [what, panel.name])
+		rects.append(r)
+		var spr: Sprite2D = st["sprite"]
+		var k: float = spr.scale.y * app.metrics.px_per_unit.y
+		check(absf(k - roundf(k)) < 0.01 and k >= 1.0, "%s: %s whole device pixels per art pixel (%s)" % [what, panel.name, k])
+		var px: Vector2 = app.metrics.ui_to_px(panel.position + spr.position)
+		check(px.distance_to(px.round()) < 0.02, "%s: %s on a whole device pixel" % [what, panel.name])
+	for b: Control in [g.slow_button] + g.tab_buttons.values():
+		check(b.size.y >= 48.0, "%s: %s thumb-sized" % [what, b.name])
+		check(app.metrics.safe_rect.grow(0.5).encloses(b.get_global_rect()), "%s: %s in the safe area" % [what, b.name])
+		check(not b.get_global_rect().intersects(Rect2(app.volume_button.position, Vector2(48, 48))), "%s: %s clear of the volume button" % [what, b.name])
+		if app.fullscreen_button.visible:
+			check(not b.get_global_rect().intersects(Rect2(app.fullscreen_button.position, Vector2(48, 48))), "%s: %s clear of the fullscreen button" % [what, b.name])
 
 
 func _tile(g: Control, id: String) -> Button:
