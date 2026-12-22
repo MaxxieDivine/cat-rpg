@@ -1,5 +1,6 @@
 {
 	"flags": {
+		"found_catmint": {"type": "bool"},
 		"talked_bram": {"type": "bool"},
 		"talked_sorrel": {"type": "bool"},
 		"talked_wick": {"type": "bool"},

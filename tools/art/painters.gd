@@ -235,6 +235,100 @@ func rock(w: int, h: int, seed: int) -> Image:
 	return img
 
 
+## A flat stepping stone seen a little from above (the river crossing):
+## a pale top lit from the upper left over a darker wet rim, a fleck or two
+## of moss, ink outline. Its centre is where Fern stands.
+func stepping_stone(w: int, h: int, seed: int) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var stone := ramp("stone")
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	var c0 := Vector2(w / 2.0, h / 2.0)
+	for y in h:
+		for x in w:
+			var d := Vector2((x + 0.5 - c0.x) / c0.x, (y + 0.5 - c0.y) / c0.y)
+			var wob := 0.93 + 0.06 * sin(d.angle() * 3.0 + float(seed))
+			if d.length() >= wob:
+				continue
+			mask[y * w + x] = 1
+			if d.y > 0.35:
+				# The wet side, darker towards the water.
+				img.set_pixel(x, y, stone[0] if d.y > 0.7 or dither(x, y) < 0.5 else stone[1])
+				continue
+			var b := clampf(0.65 - d.x * 0.3 - d.y * 0.35, 0.0, 0.999)
+			img.set_pixel(x, y, stone[1 + level(b, 3, x, y)])
+	_outline(img, mask, c("ink"))
+	for i in 2:
+		var p := Vector2i(rng.randi_range(2, w - 3), rng.randi_range(2, maxi(2, h / 2 - 1)))
+		if mask[p.y * w + p.x] == 1 and img.get_pixelv(p) != c("ink"):
+			img.set_pixelv(p, c("leaf.3"))
+	return img
+
+
+## A low gravel bar in the water: an oval of pebbles in stone and dirt
+## shades, a few pale stones on top, ink outline. Its centre is the stand point.
+func gravel_bar(w: int, h: int, seed: int) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var stone := ramp("stone")
+	var dirt := ramp("dirt")
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	var c0 := Vector2(w / 2.0, h / 2.0)
+	for y in h:
+		for x in w:
+			var d := Vector2((x + 0.5 - c0.x) / c0.x, (y + 0.5 - c0.y) / c0.y)
+			var wob := 0.9 + 0.06 * sin(d.angle() * 4.0 + float(seed)) + 0.03 * sin(d.angle() * 7.0)
+			if d.length() >= wob:
+				continue
+			mask[y * w + x] = 1
+			var r := rng.randf()
+			var col: Color = dirt[1] if r < 0.3 else stone[1] if r < 0.65 else stone[2]
+			if d.y > 0.45:
+				col = stone[0] if dither(x, y) < 0.6 else dirt[0]
+			img.set_pixel(x, y, col)
+	_outline(img, mask, c("ink"))
+	for i in w * h / 40:
+		var p := Vector2i(rng.randi_range(2, w - 3), rng.randi_range(2, h - 4))
+		if mask[p.y * w + p.x] == 1 and img.get_pixelv(p) != c("ink"):
+			img.set_pixelv(p, stone[3])
+	return img
+
+
+## A sprig of catmint (the river crossing's find): soft green leaves with
+## lilac flower spikes. Bottom-centre is the base.
+func catmint() -> Image:
+	var rows := [
+		"...f.f...",
+		"..fw.wf..",
+		"...f.f.f.",
+		"..lf.lfw.",
+		".lLl.lfl.",
+		"lLLllLl..",
+		".lLlLLll.",
+		"..lLLLl..",
+		"...sss...",
+	]
+	var img := Image.create(9, rows.size(), false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in 9:
+			match rows[y][x]:
+				"f":
+					img.set_pixel(x, y, c("flower.lilac"))
+				"w":
+					img.set_pixel(x, y, c("flower.white"))
+				"l":
+					img.set_pixel(x, y, c("leaf.3"))
+				"L":
+					img.set_pixel(x, y, c("leaf.4"))
+				"s":
+					img.set_pixel(x, y, c("leaf.1"))
+	return img
+
+
 ## The Leader's Rock: a tall boulder w wide and h high, narrower at the top
 ## with a pale flat ledge (the top `ledge` rows) the leader stands on, lit
 ## from the upper left, a few cracks, moss on the ledge's rim, and the dark

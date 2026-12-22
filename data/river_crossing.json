@@ -1,0 +1,90 @@
+{
+	"id": "river_crossing",
+	"name": "River crossing",
+	"_note": "A test area (Scene select: River crossing (test)), not on the way anywhere yet: a wide river with stepping stones. Fern starts on the south bank and hops stone to stone to the north bank (scripts/core/stones.gd, docs/systems/river-crossing.md). The river is a stream (solid, so she can't wade in). One fork: the right branch reaches the far bank, the left one ends at a gravel bar with a sprig of catmint (a one-time find: flag found_catmint). No exits: leave through Scene select.",
+	"size": [600, 400],
+	"edge_margin": 6,
+	"border": 72,
+	"background": "#67a752",
+	"ground_art": "ground.river_crossing",
+	"forest_art": "forest.tile",
+	"ground_paint": {
+		"seed": 7731,
+		"patch_frequency": 0.008
+	},
+	"grade": {"afternoon": "#fff4d0", "dusk": "#d8a49a", "night": "#56609a"},
+	"player": {
+		"start": [150, 352],
+		"footprint": [12, 5]
+	},
+	"spawns": {
+		"start": {"pos": [150, 352], "facing": 1}
+	},
+	"exits": [],
+	"stream": {
+		"width": 150,
+		"bank": 3,
+		"solid_inset": 2,
+		"solid_step": 8,
+		"points": [[-24, 200], [120, 196], [260, 203], [400, 197], [624, 201]]
+	},
+	"_stones_note": "Hop spots (scripts/core/stones.gd): bank stones sit on land where a hop starts or ends; the rest sit in the water. A hop reaches stones within tuning.json hop.reach of the one it leaves. find = an item picked up on landing there the first time.",
+	"stones": [
+		{"id": "south_bank", "pos": [220, 290], "bank": true},
+		{"id": "s1", "pos": [232, 250]},
+		{"id": "s2", "pos": [262, 226]},
+		{"id": "fork", "pos": [298, 210]},
+		{"id": "s3", "pos": [334, 192]},
+		{"id": "s4", "pos": [366, 170]},
+		{"id": "s5", "pos": [388, 146]},
+		{"id": "north_bank", "pos": [400, 114], "bank": true},
+		{"id": "w1", "pos": [286, 174]},
+		{"id": "w2", "pos": [262, 154]},
+		{"id": "gravel_bar", "pos": [228, 150], "find": "catmint", "art": "prop.gravel_bar"}
+	],
+	"npc_spacing": [24, 16],
+	"npcs": [],
+	"path": {
+		"width": 11,
+		"lines": [[[96, 368], [150, 352], [196, 322], [220, 292]], [[400, 112], [418, 86], [466, 62], [540, 50]]]
+	},
+	"ground": [],
+	"prop_types": {"bush_round": {"art": "prop.bush_round", "footprint": [19, 5], "shadow": "shadow.m", "sway": "bush", "rustle": true}, "bush_wide": {"art": "prop.bush_wide", "footprint": [26, 5], "shadow": "shadow.m", "sway": "bush", "rustle": true}, "bush_small": {"art": "prop.bush_small", "footprint": [11, 4], "shadow": "shadow.s", "sway": "bush", "rustle": true}, "rock_big": {"art": "prop.rock_big", "footprint": [14, 4], "shadow": "shadow.s"}, "rock_small": {"art": "prop.rock_small", "footprint": [7, 3], "shadow": "shadow.s"}, "log": {"art": "prop.log", "footprint": [22, 4], "shadow": "shadow.m"}, "tree_a": {"art": "prop.trunk", "canopy": "prop.canopy_a", "canopy_offset": [0, -22], "footprint": [8, 4], "shadow": "shadow.xl", "sway": "canopy"}, "tree_b": {"art": "prop.trunk", "canopy": "prop.canopy_b", "canopy_offset": [0, -20], "footprint": [8, 4], "shadow": "shadow.l", "sway": "canopy"}},
+	"props": [
+		{"type": "bush_round", "pos": [56, 300]},
+		{"type": "rock_big", "pos": [262, 300]},
+		{"type": "rock_small", "pos": [190, 296]},
+		{"type": "log", "pos": [470, 336]},
+		{"type": "bush_wide", "pos": [548, 382], "flip": true},
+		{"type": "tree_b", "pos": [520, 300]},
+		{"type": "tree_a", "pos": [40, 392]},
+		{"type": "bush_small", "pos": [118, 112]},
+		{"type": "rock_big", "pos": [330, 104]},
+		{"type": "tree_a", "pos": [210, 76]},
+		{"type": "bush_round", "pos": [560, 112], "flip": true}
+	],
+	"tree_line": {
+		"seed": 774,
+		"spacing": 30,
+		"jitter": 7,
+		"types": ["tree_a", "tree_b"],
+		"top_y": 12,
+		"bottom_y": 431,
+		"left_x": -18,
+		"right_x": 618,
+		"gaps": []
+	},
+	"tall_grass": {
+		"art": "decor.tall_grass",
+		"seed": 5521,
+		"patches": [{"rect": [360, 298, 90, 40], "count": 30}, {"rect": [60, 40, 90, 50], "count": 28}]
+	},
+	"flowers": {
+		"seed": 6377,
+		"clusters": [{"pos": [470, 88], "radius": 16, "count": 12, "colors": ["yellow", "white"]}, {"pos": [300, 352], "radius": 14, "count": 9, "colors": ["pink"]}, {"pos": [260, 60], "radius": 12, "count": 8, "colors": ["lilac"]}]
+	},
+	"scatter": {
+		"seed": 4917,
+		"areas": [{"rect": [12, 282, 576, 110], "decor": {"decor.tuft": 30, "decor.flower_yellow": 6}, "props": {"rock_small": 3}}, {"rect": [12, 36, 576, 82], "decor": {"decor.tuft": 24, "decor.flower_white": 5}, "props": {"rock_small": 2}}]
+	}
+}

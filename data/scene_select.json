@@ -19,6 +19,7 @@
 		{"id": "morning_after", "label": "Morning after the raid", "base": "raid_driving", "flags": {"raid": "morning", "night": false, "rogues_in_camp": false, "rogues_in_territory": true}, "area": "camp", "spawn": "from_apprentices_den"},
 		{"id": "rebuilding", "label": "Rebuilding", "base": "morning_after", "flags": {"raid": "rebuild"}, "area": "camp", "pos": [452, 220], "facing": -1},
 		{"id": "rebuild_last_jobs", "label": "Rebuild: last jobs", "base": "rebuilding", "flags": {"fixed_apprentices": true, "fixed_warriors": true, "fixed_leader": true}, "repair": ["den_apprentices", "den_warriors", "den_leader"], "story": {"rebuild": {"brought": {"apprentices": {"branch": 2, "bark": 1}, "warriors": {"branch": 2, "bark": 2}, "leader": {"branch": 2, "bark": 1}}}}, "area": "camp", "pos": [452, 220], "facing": -1},
-		{"id": "camp_rebuilt", "label": "Camp rebuilt", "base": "rebuild_last_jobs", "flags": {"raid": "rebuilt", "camp_rebuilt": true}, "repair": ["pile", "paths", "ground"], "area": "camp", "pos": [452, 220], "facing": -1}
+		{"id": "camp_rebuilt", "label": "Camp rebuilt", "base": "rebuild_last_jobs", "flags": {"raid": "rebuilt", "camp_rebuilt": true}, "repair": ["pile", "paths", "ground"], "area": "camp", "pos": [452, 220], "facing": -1},
+		{"id": "river_crossing", "label": "River crossing (test)", "area": "river_crossing", "spawn": "start"}
 	]
 }

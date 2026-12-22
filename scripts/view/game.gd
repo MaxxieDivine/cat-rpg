@@ -568,6 +568,7 @@ func load_area(id: String, spawn_name: String) -> bool:
 	_story_into(w)
 	_raid_into(w)
 	_rebuild_into(w)
+	_stones_into(w)
 	meal = null
 	if Story.meal_time() and id == Story.meeting_area():
 		_start_meal(w)
@@ -910,6 +911,16 @@ func _raid_into(w) -> void:
 			for id: String in g:
 				_add_tribe_cat(w, id, w.markers.get(str(g[id]), w.player_pos))
 				w.npc_by_id(id)["facing"] = -1
+
+
+## Stepping stones in a freshly loaded area: finds already taken (their
+## found_<item> flags) stay gone.
+func _stones_into(w) -> void:
+	if w.stones == null:
+		return
+	for st: Dictionary in w.stones.list:
+		if st["find"] != "" and bool(GameState.get_flag("found_" + str(st["find"]))):
+			w.stones.found[st["find"]] = true
 
 
 ## The rebuild in a freshly loaded area: the pickups not yet taken (Part
@@ -1508,6 +1519,18 @@ func _handle(events: Array[Dictionary]) -> void:
 			"peeling", "clearing":
 				if sound != null:
 					sound.play("rustle")
+			"hop":
+				if sound != null:
+					sound.play("pounce")
+			"hop_land":
+				world_view.landed(str(ev["id"]))
+				if sound != null:
+					sound.play("step_path" if ev.get("bank", false) else "pond_lap")
+			"found":
+				GameState.set_flag("found_" + str(ev["item"]), true)
+				if sound != null:
+					sound.play("catch")
+				say(GameState.format_text(GameStrings.text("river.found_" + str(ev["item"]))))
 			"clear":
 				clear_spot(ev)
 

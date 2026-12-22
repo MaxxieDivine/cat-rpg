@@ -118,6 +118,19 @@ var rank_gap := 2.0
 var pile: Sprite2D
 ## Rings on the water where Fern drinks.
 var ripple: Sprite2D
+## Stepping stones (world.stones, the river crossing): id -> Sprite2D on the
+## Ground layer; finds on stones (item -> sprite); the ring under the stone a
+## hop would reach; rings on the water where Fern lands, and the stone she
+## landed on dipping a pixel for a moment.
+var stone_nodes: Dictionary = {}
+var find_nodes: Dictionary = {}
+var hop_ring: Sprite2D
+var splash: Sprite2D
+var _splash_t := 0.0
+var _dip_id := ""
+var _dip_t := 0.0
+const SPLASH_S := 0.45
+const DIP_S := 0.15
 var _action_seen := ""
 var walk_frame_px := 7.0
 var idle_speed := 4.0
@@ -327,6 +340,8 @@ func setup(w, tuning: Dictionary, day_cycle = null) -> void:
 		ripple.hframes = 3
 		ripple.visible = false
 		_ground.add_child(ripple)
+	if world.stones != null:
+		_make_stones()
 	for npc: Dictionary in world.npcs:
 		var n: Node2D = NpcScene.instantiate()
 		n.setup(npc, speakers.get(npc["id"], {}), tuning)
@@ -670,6 +685,7 @@ func sync(dt: float = 0.0) -> void:
 				sc.set_meta("key", key)
 	_sync_story_marks()
 	_sync_ripple()
+	_sync_stones(dt)
 	var focus: String = world.focus_id
 	paw.visible = focus != "" and not world.is_talking() and not world.is_busy() and not world.is_leaping()
 	if paw.visible:
@@ -1231,12 +1247,81 @@ func focus_head() -> Vector2:
 		"pickup":
 			var pk: Dictionary = world.pickup_by_id(world.focus_id.trim_prefix(world.PICKUP_PREFIX))
 			return pk["pos"] + Vector2(0, -14 if pk["item"] == "bark" else -6)
+		"stone":
+			var st: Dictionary = world.stones.by_id(world.focus_id.trim_prefix(world.STONE_PREFIX))
+			return st["pos"] + Vector2(0, -4)
 		"clear":
 			# Over the debris, or over the middle of the scratched patch.
 			var cs: Dictionary = world.clear_by_id(world.focus_id.trim_prefix(world.CLEAR_PREFIX))
 			var r: Rect2 = cs["rect"]
 			return Vector2(r.get_center().x, r.position.y - (6.0 if cs["kind"] == "debris" else 0.0))
 	return Vector2.ZERO
+
+
+func _make_stones() -> void:
+	for st: Dictionary in world.stones.list:
+		var key: String = st["art"] if st["art"] != "" else "prop.stepping_stone"
+		var sp := Sprite2D.new()
+		sp.name = "Stone_" + str(st["id"])
+		sp.texture = AssetCatalog.texture(key)
+		sp.centered = false
+		sp.offset = -(sp.texture.get_size() / 2.0).floor()
+		sp.position = (st["pos"] as Vector2).round()
+		_ground.add_child(sp)
+		stone_nodes[st["id"]] = sp
+		if st["find"] != "":
+			# The find lies beside where Fern lands.
+			var it := _sprite("item." + str(st["find"]), (st["pos"] as Vector2) + Vector2(9, 0))
+			it.name = "Find_" + str(st["find"])
+			_sorted.add_child(it)
+			find_nodes[st["find"]] = it
+	hop_ring = Sprite2D.new()
+	hop_ring.name = "HopRing"
+	hop_ring.texture = AssetCatalog.texture("ui.scent_ring")
+	hop_ring.centered = false
+	hop_ring.offset = -(hop_ring.texture.get_size() / 2.0).floor()
+	hop_ring.visible = false
+	_ground.add_child(hop_ring)
+	splash = Sprite2D.new()
+	splash.name = "Splash"
+	splash.texture = AssetCatalog.texture(RIPPLE_KEY)
+	splash.hframes = 3
+	splash.visible = false
+	_ground.add_child(splash)
+
+
+## Fern landed on stone `id`: rings on the water (not on a bank stone) and
+## the stone dips a pixel.
+func landed(id: String) -> void:
+	if world.stones == null:
+		return
+	var st: Dictionary = world.stones.by_id(id)
+	if st.is_empty():
+		return
+	_dip_id = id
+	_dip_t = DIP_S
+	if not st["bank"]:
+		_splash_t = SPLASH_S
+		splash.position = ((st["pos"] as Vector2) + Vector2(0, 3)).round()
+
+
+func _sync_stones(dt: float) -> void:
+	if world.stones == null:
+		return
+	var aiming: bool = world.focus_kind() == "stone" and not world.is_leaping() and not world.is_talking()
+	hop_ring.visible = aiming
+	if aiming:
+		hop_ring.position = (world.stones.by_id(world.focus_id.trim_prefix(world.STONE_PREFIX))["pos"] as Vector2).round()
+	for item: String in find_nodes:
+		(find_nodes[item] as Sprite2D).visible = not world.stones.found.get(item, false)
+	_splash_t = maxf(0.0, _splash_t - dt)
+	splash.visible = _splash_t > 0.0
+	if splash.visible:
+		splash.frame = mini(int((1.0 - _splash_t / SPLASH_S) * 3.0), 2)
+	_dip_t = maxf(0.0, _dip_t - dt)
+	for id: String in stone_nodes:
+		var sp: Sprite2D = stone_nodes[id]
+		sp.position = (world.stones.by_id(id)["pos"] as Vector2).round() + Vector2(0, 1 if id == _dip_id and _dip_t > 0.0 else 0)
 
 
 ## Rings spread on the water while Fern drinks.
