@@ -105,8 +105,8 @@ func test_the_rebuilding_meeting() -> void:
 
 func test_checklist_rows() -> void:
 	var rows: Array[Dictionary] = story.rebuild.jobs()
-	var want := {"branch": 6, "bark": 4, "paths": 4, "prey": 5}
-	check_eq(rows.map(func(r): return r["id"]), ["branch", "bark", "paths", "prey"], "every job, in order")
+	var want := {"branch": 6, "bark": 4, "paths": 4, "ground": 3, "prey": 5}
+	check_eq(rows.map(func(r): return r["id"]), ["branch", "bark", "paths", "ground", "prey"], "every job, in order")
 	for r in rows:
 		check_eq(r["n"], 0, "%s starts at 0" % r["id"])
 		check_eq(r["total"], want[r["id"]], "%s total" % r["id"])

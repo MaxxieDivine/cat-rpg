@@ -84,7 +84,8 @@ func test_meeting_gather_and_repair_by_keyboard() -> void:
 	check_eq(g.goal_label.text, _text(str(rb["goal"])), "goal")
 	check(g.checklist.visible, "the checklist")
 	check(g.checklist.rows[0].text.begins_with("Branches 0 / 6"), "Branches 0 / 6 (%s)" % g.checklist.rows[0].text)
-	check(g.checklist.rows[3].text.begins_with("Fresh-catch 0 / 5"), "Fresh-catch 0 / 5")
+	check(g.checklist.rows[3].text.begins_with("Ground smoothed 0 / 3"), "Ground smoothed 0 / 3")
+	check(g.checklist.rows[4].text.begins_with("Fresh-catch 0 / 5"), "Fresh-catch 0 / 5")
 	# A branch from the hunting grounds.
 	g.load_area("hunting_grounds", "from_camp")
 	await _frames(2)

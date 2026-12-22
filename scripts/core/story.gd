@@ -78,6 +78,14 @@ extends RefCounted
 ##                           (raid = rebuild)
 ##   rebuilding()            the checklist, pickups and repair spots are on
 ##   rebuild                 scripts/core/rebuild.gd (saved)
+##
+## Part E, finishing the rebuild (data/story.json "rebuild"):
+##   rebuild_patrol()        while prey is still wanted, the deputy's
+##                           hunting patrol (mates, the prey left as its goal)
+##   rebuild_done_due()      every den whole, every checklist row full: the
+##                           finishing scene plays in camp (raid = rebuilt,
+##                           camp_rebuilt)
+##   finish_rebuild()        every raid damage id repaired
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const RaidDrive := preload("res://scripts/core/raid_drive.gd")
@@ -279,6 +287,31 @@ func rebuild_meeting_due(state) -> bool:
 ## The camp is being rebuilt.
 func rebuilding(state) -> bool:
 	return state.get_flag("raid") == "rebuild"
+
+
+## The hunting patrol the deputy offers while the pile still wants prey
+## (Part E): {"kind", "mates", "prey_goal", "marks"} or {} when none.
+## `absent`: cat ids that can't go.
+func rebuild_patrol(state, absent: Array = []) -> Dictionary:
+	if not rebuilding(state) or rebuild.prey_left() <= 0:
+		return {}
+	var mates: Array[String] = []
+	for id in rebuild_config().get("patrol", {}).get("mates", []):
+		if not absent.has(str(id)):
+			mates.append(str(id))
+	return {"kind": "hunting", "mates": mates, "prey_goal": rebuild.prey_left(), "marks": []}
+
+
+## Every job of the rebuild is done: the finishing scene is due.
+func rebuild_done_due(state) -> bool:
+	return rebuilding(state) and rebuild.all_done(state)
+
+
+## The camp is whole: every raid damage id repaired (the jobs have mended
+## them one by one; this makes sure).
+func finish_rebuild(state) -> void:
+	for id in raid().get("damage", []):
+		state.damage.repair(str(id))
 
 
 ## Cat id -> marker name for the guards after the quick talk.

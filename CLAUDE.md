@@ -36,7 +36,7 @@ Each system's build notes are in `docs/systems/`. **Read the file before you cha
 - `docs/systems/patrols.md`: "Patrols"
 - `docs/systems/story.md`: "Story"
 - `docs/systems/rescuing-wick.md`: "Rescuing Wick (night stealth mission)"
-- `docs/systems/rogue-raid.md`: "The rogue raid (A: the meeting, the meal, bedtime; B: the night raid; C: driving them out; D: rebuilding the dens)"
+- `docs/systems/rogue-raid.md`: "The rogue raid (A: the meeting, the meal, bedtime; B: the night raid; C: driving them out; D: rebuilding the dens; E: paths, pile, finishing)"
 - `docs/systems/combat.md`: "Combat sandbox"
 - `docs/systems/gallery.md`: "Gallery (areas and cats)"
 - `docs/milestones/built.md`: "Milestones" (the old list of every milestone's question and scope)
