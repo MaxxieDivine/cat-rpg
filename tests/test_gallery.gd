@@ -70,3 +70,29 @@ func test_a_new_cat_appears_by_itself() -> void:
 	cats["cats"]["zz_new"] = {"anims": {"idle": {"file": "Idle", "fps": 7}}}
 	var ids: Array = GalleryData.new(null, speakers, cats).cats().map(func(c: Dictionary) -> String: return c["id"])
 	check(ids.has("zz_new"), "a new named cat is listed")
+
+
+func test_new_animations_with_what_they_are_made_from() -> void:
+	var cats := JsonData.load_dict("res://data/cats.json")["cats"] as Dictionary
+	var list := GalleryData.new().new_anims()
+	var by_id := {}
+	for a in list:
+		by_id[a["id"]] = a
+	check_eq(by_id.get("fern.stalk", {}).get("sources", []), ["walk"], "stalk is made from the walk")
+	check_eq(by_id.get("fern.pounce", {}).get("sources", []), ["idle", "stretch", "run"], "pounce: idle, stretch, run")
+	check_eq(by_id.get("fern.tail_flick", {}).get("sources", []), ["idle"], "tail flick: idle")
+	var expected := 0
+	for id: String in cats:
+		for n: String in cats[id]["anims"]:
+			if cats[id]["anims"][n].has("recipe"):
+				expected += 1
+				check(by_id.has("%s.%s" % [id, n]), "%s.%s (a recipe) is listed" % [id, n])
+	check_eq(list.size(), expected, "only recipe animations")
+	check(not by_id.has("fern.walk"), "the pack's own animations aren't")
+
+
+func test_a_new_animation_appears_by_itself() -> void:
+	var cats := JsonData.load_dict("res://data/cats.json")
+	cats["cats"]["wick"]["anims"]["zz_wave"] = {"recipe": "res://data/anim_recipes/fern_tail_flick.json", "fps": 10}
+	var ids: Array = GalleryData.new(null, {}, cats).new_anims().map(func(a: Dictionary) -> String: return a["id"])
+	check(ids.has("wick.zz_wave"), "a new recipe animation is listed")

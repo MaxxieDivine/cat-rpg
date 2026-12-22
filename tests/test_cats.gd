@@ -5,6 +5,7 @@ extends "res://tests/test_base.gd"
 const JsonData := preload("res://scripts/core/json_data.gd")
 const AssetCatalog := preload("res://scripts/core/asset_catalog.gd")
 const CatAnim := preload("res://scripts/view/cat_anim.gd")
+const ComposeAnim := preload("res://tools/compose_anim.gd")
 
 ## Animations each behaviour (world.json) needs.
 const NEEDS := {"sit": [], "lie": ["lie_down"], "pace": ["idle", "walk"], "stand": []}
@@ -108,3 +109,29 @@ func test_portraits_are_fresh_and_load() -> void:
 			continue
 		var tex: Texture2D = AssetCatalog.texture(key)
 		check(tex != null and tex.get_width() == portrait_px - 2, "%s: portrait %s fills the square inside its border" % [sp, key])
+
+
+## Sheets built by tools/compose_anim.gd match their recipes (run the tool
+## after changing one), and the tool never writes over original art.
+func test_composed_sheets_are_fresh_and_originals_safe() -> void:
+	var cats := _cats()
+	var n := 0
+	for id: String in cats["cats"]:
+		for anim: String in cats["cats"][id]["anims"]:
+			var a: Dictionary = cats["cats"][id]["anims"][anim]
+			if not a.has("recipe"):
+				continue
+			n += 1
+			var r: Dictionary = ComposeAnim.bake_file(str(a["recipe"]))
+			if not check((r["errors"] as Array).is_empty(), "%s.%s bakes: %s" % [id, anim, r["errors"]]):
+				continue
+			check_eq(r["out"], "res://art/cats/%s_%s.png" % [id, anim], "%s.%s: its recipe names it" % [id, anim])
+			var on_disk := Image.load_from_file(ProjectSettings.globalize_path(r["out"]))
+			on_disk.convert(Image.FORMAT_RGBA8)
+			check(on_disk.get_data() == (r["image"] as Image).get_data(), "%s.%s is fresh (run tools/compose_anim.gd)" % [id, anim])
+			check_eq(int(a.get("fps", 0)) > 0, true, "%s.%s is time-driven" % [id, anim])
+	check(n >= 3, "Fern's new animations have recipes")
+	var bad := JsonData.load_dict("res://data/anim_recipes/fern_stalk.json")
+	bad["anim"] = "walk"
+	var r: Dictionary = ComposeAnim.bake(bad, cats)
+	check(not (r["errors"] as Array).is_empty() and r["image"] == null, "a recipe can't write over the pack's walk")

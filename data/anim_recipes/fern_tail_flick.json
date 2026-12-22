@@ -1,0 +1,21 @@
+{
+	"_note": "Fern resting with only her tail moving: every frame is her first idle frame. Her tail is two rows of three pixels below the root at x 19; lifting the outer row more than the inner one swings it from hanging down-left, through level, to up-left and back: a quick flick, a rest, a smaller flick. See tools/compose_anim.gd.",
+	"cat": "fern",
+	"anim": "tail_flick",
+	"fps": 10,
+	"steps": [
+		{"from": "idle", "frame": 0, "ticks": 8},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, 0]}, {"rect": [16, 30, 3, 1], "by": [0, -1]}]},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, -1]}, {"rect": [16, 30, 3, 1], "by": [0, -2]}]},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, -1]}, {"rect": [16, 30, 3, 1], "by": [0, -3]}]},
+		{"from": "idle", "frame": 0, "ticks": 2, "regions": [{"rect": [16, 29, 4, 1], "by": [0, -2]}, {"rect": [16, 30, 3, 1], "by": [0, -4]}]},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, -1]}, {"rect": [16, 30, 3, 1], "by": [0, -3]}]},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, -1]}, {"rect": [16, 30, 3, 1], "by": [0, -2]}]},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, 0]}, {"rect": [16, 30, 3, 1], "by": [0, -1]}]},
+		{"from": "idle", "frame": 0, "ticks": 6},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, 0]}, {"rect": [16, 30, 3, 1], "by": [0, -1]}]},
+		{"from": "idle", "frame": 0, "ticks": 2, "regions": [{"rect": [16, 29, 4, 1], "by": [0, -1]}, {"rect": [16, 30, 3, 1], "by": [0, -2]}]},
+		{"from": "idle", "frame": 0, "regions": [{"rect": [16, 29, 4, 1], "by": [0, 0]}, {"rect": [16, 30, 3, 1], "by": [0, -1]}]},
+		{"from": "idle", "frame": 0, "ticks": 4}
+	]
+}

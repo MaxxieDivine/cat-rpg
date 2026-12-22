@@ -1,0 +1,16 @@
+{
+	"_note": "Fern's stalk: her walk, low (body and head down a pixel, so her legs read shorter), head a pixel lower still, a pause on each planted step. move_px = how far she travels per tick so the planted foot stays put (the pack's walk moves a planted foot back 1 px a frame). See tools/compose_anim.gd.",
+	"cat": "fern",
+	"anim": "stalk",
+	"fps": 8,
+	"steps": [
+		{"from": "walk", "frame": 0, "move_px": 1, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 1, "move_px": 1, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 2, "move_px": 1, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 3, "ticks": 4, "move_px": 0, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 4, "move_px": 1, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 5, "move_px": 1, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 6, "move_px": 1, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]},
+		{"from": "walk", "frame": 7, "ticks": 4, "move_px": 0, "regions": [{"rect": [0, 0, 50, 27], "by": [0, 2]}, {"rect": [31, 15, 10, 8], "by": [0, 1]}]}
+	]
+}
