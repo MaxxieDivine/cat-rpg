@@ -11,13 +11,19 @@ extends "res://tests/test_base.gd"
 ## - keyboard on a desktop: Space, arrows, Page Down, O / F / G, Esc;
 ## - gamepad: South plays / pauses, shoulders change cat, East goes back;
 ## - small phone: everything fits;
-## - it plays: frames advance at the animation's speed, a quarter with Slow.
+## - it plays: frames advance at the animation's speed, a quarter with Slow;
+## - Generate by touch: open the list, pick Drink, Generate animation plays a
+##   draft, Toss drops it, Keep makes it one of Fern's animations (and the
+##   game's), and the list and buttons fit a small phone.
 ## With a display (--shots=<dir>) it saves screenshots (studio_*).
 
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
 const StudioData := preload("res://scripts/core/studio.gd")
 const StudioView := preload("res://scripts/view/studio.gd")
+const AnimGen := preload("res://scripts/core/anim_gen.gd")
+const CatAnim := preload("res://scripts/view/cat_anim.gd")
 const MAIN_SCENE := "res://scenes/app.tscn"
+const TEST_KEPT := "user://test_studio_kept.json"
 
 const TARGET_PHONE := ["target_phone", Vector2i(923, 411), 2.625, [0.0, 0.0, 0.0, 30.0], true]
 const SMALL_PHONE := ["small_phone", Vector2i(667, 375), 2.0, [0.0, 0.0, 0.0, 0.0], true]
@@ -27,6 +33,9 @@ const DESKTOP := ["desktop", Vector2i(1280, 720), 1.0, [0.0, 0.0, 0.0, 0.0], fal
 func before_each() -> void:
 	StudioView.last_cat = ""
 	StudioView.last_anim = ""
+	AnimGen.kept_path = TEST_KEPT
+	AnimGen.reset()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_KEPT))
 
 
 func after_each() -> void:
@@ -36,6 +45,9 @@ func after_each() -> void:
 	ScreenMetrics.override_fullscreen = -1
 	ScreenMetrics.fullscreen_requests = 0
 	Settings.reset()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_KEPT))
+	AnimGen.kept_path = "user://studio_kept.json"
+	AnimGen.reset()
 
 
 func test_by_touch_on_a_phone() -> void:
@@ -208,6 +220,62 @@ func test_small_phone_fits_every_cat() -> void:
 	_close(app)
 
 
+func test_generate_by_touch() -> void:
+	for cfg_ in [TARGET_PHONE, SMALL_PHONE]:
+		AnimGen.reset()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_KEPT))
+		var app: Control = await _studio(cfg_)
+		var s: Control = app.studio
+		s.show_cat(0, "idle")
+		await _frames(1)
+		var what := str(cfg_[0])
+		check_eq(s.stats()["cat"], "fern", "%s: Fern" % what)
+		await _tap_button(app, _center(s.gen_button))
+		await _frames(1)
+		check(s.stats()["generate"], "%s: Generate opens the list" % what)
+		check_eq(s.stats()["ideas"], AnimGen.ideas_for("fern").map(func(i: Dictionary) -> String: return i["id"]), "%s: every idea Fern can make" % what)
+		var drink: Button = null
+		for b: Button in s.idea_buttons:
+			if b.visible and str(b.get_meta("idea")) == "drink":
+				drink = b
+		check(drink != null and drink.text == "Drink", "%s: a Drink button" % what)
+		if drink == null:
+			_close(app)
+			continue
+		await _tap_button(app, _center(drink))
+		check_eq(s.stats()["idea"], "drink", "%s: Drink picked" % what)
+		check(s.make_button.visible, "%s: Generate animation shows" % what)
+		_check_layout(app, s, "%s generate list" % what)
+		await _tap_button(app, _center(s.make_button))
+		await _frames(2)
+		check(s.stats()["draft"], "%s: a draft plays" % what)
+		check(s.stats()["playing"], "%s: playing" % what)
+		check(s.stats()["frames"] > 20, "%s: with its frames (%d)" % [what, s.stats()["frames"]])
+		check(s.keep_button.visible and s.toss_button.visible, "%s: Keep and Toss" % what)
+		_check_layout(app, s, "%s draft" % what)
+		_check_crisp(app, s, "%s draft" % what)
+		await _shot(app, "studio_%s_draft_drink" % what)
+		await _tap_button(app, _center(s.toss_button))
+		check(not s.stats()["draft"], "%s: Toss drops it" % what)
+		check_eq(s.stats()["kept"], [], "%s: nothing kept" % what)
+		check_eq(s.stats()["anim"], "idle", "%s: back on idle" % what)
+		await _tap_button(app, _center(s.make_button))
+		await _frames(1)
+		await _tap_button(app, _center(s.keep_button))
+		await _frames(1)
+		check_eq(s.stats()["kept"], ["drink"], "%s: Keep keeps it" % what)
+		check_eq(s.stats()["anim"], "drink", "%s: now one of Fern's animations" % what)
+		check(not s.stats()["ideas"].has("drink"), "%s: off the list" % what)
+		check(s.source_label.text.contains("Generated"), "%s: said where it came from" % what)
+		_check_layout(app, s, "%s kept" % what)
+		await _shot(app, "studio_%s_kept_drink" % what)
+		var sprite := CatAnim.new()
+		sprite.setup("fern")
+		check(sprite.has_anim("drink"), "%s: the game's Fern can play it" % what)
+		sprite.free()
+		_close(app)
+
+
 func test_opens_where_it_was_left() -> void:
 	var app: Control = await _studio(DESKTOP)
 	app.studio.show_cat(2)
@@ -227,7 +295,10 @@ func test_opens_where_it_was_left() -> void:
 ## the stage.
 func _check_layout(app: Control, s: Control, what: String) -> void:
 	var safe: Rect2 = app.metrics.safe_rect.grow(0.5)
-	var controls: Array[Control] = [s.back_button, s.cat_prev, s.cat_next, s.anim_prev, s.anim_next, s.play_button, s.step_back, s.step_fwd, s.slow_button, s.onion_button, s.feet_button, s.grid_button]
+	var controls: Array[Control] = [s.back_button, s.cat_prev, s.cat_next, s.anim_prev, s.anim_next, s.play_button, s.step_back, s.step_fwd, s.slow_button, s.gen_button]
+	for b: Button in [s.onion_button, s.feet_button, s.grid_button] + s.idea_buttons + [s.make_button, s.keep_button, s.toss_button]:
+		if b.visible:
+			controls.append(b)
 	for b: Button in s.strip:
 		if b.visible:
 			controls.append(b)
@@ -248,6 +319,10 @@ func _check_layout(app: Control, s: Control, what: String) -> void:
 	for i in rects.size():
 		for j in range(i + 1, rects.size()):
 			check(not rects[i].grow(-0.5).intersects(rects[j].grow(-0.5)), "%s: %d and %d don't overlap" % [what, i, j])
+	if s.gen_note.visible:
+		var nr: Rect2 = s.gen_note.get_global_rect()
+		check(safe.encloses(nr), "%s: the note in the safe area" % what)
+		check(nr.end.y <= s.strip[0].get_global_rect().position.y + 0.5, "%s: the note above the strip" % what)
 	var board_r := Rect2(s.board.global_position, s.board.size)
 	check(stage_r.grow(0.5).encloses(board_r), "%s: the cat inside the stage" % what)
 	for sw: ColorRect in s.swatches:

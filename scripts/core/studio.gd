@@ -8,11 +8,13 @@ extends RefCounted
 ## speaker name from data/speakers.json, which may hold a {name_<id>}
 ## placeholder, else the id in words) and its animations in cats.json order:
 ## speed (fps, or stride_px for walked anims), loops, and where the frames
-## come from ("pack", "recolour" of another cat, or "recipe").
+## come from ("pack", "recolour" of another cat, "recipe", or "generated":
+## kept in the Studio's Generate, made from the idle frame by anim_gen.gd).
 ## Frames: the part of a sheet worth looking at (used_rect) and the colours
 ## a frame uses (colours), both from an Image so they run headless.
 
 const JsonData := preload("res://scripts/core/json_data.gd")
+const AnimGen := preload("res://scripts/core/anim_gen.gd")
 const CATS_PATH := "res://data/cats.json"
 const SPEAKERS_PATH := "res://data/speakers.json"
 
@@ -63,6 +65,12 @@ func cats() -> Array[Dictionary]:
 				"made": made,
 				"from": from,
 			})
+		# Kept in Generate (scripts/core/anim_gen.gd): made from the idle frame.
+		for n: String in AnimGen.kept_for(id):
+			if specs[id].get("anims", {}).has(n):
+				continue
+			var sp := AnimGen.spec(n)
+			anims.append({"name": n, "fps": float(sp["fps"]), "stride_px": 0.0, "loops": int(sp["loops"]), "made": "generated", "from": ""})
 		if anims.is_empty():
 			continue
 		out.append({"id": id, "name": cat_name(id), "anims": anims})

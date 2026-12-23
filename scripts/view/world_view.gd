@@ -61,6 +61,8 @@ const PAW_KEY := "ui.paw"
 const RIPPLE_KEY := "fx.ripple"
 ## Fern's animation while eating or drinking (world.action).
 const ACTION_ANIM := "lick"
+## Drinking uses her drink animation instead once one is kept (Cat Studio).
+const DRINK_ANIM := "drink"
 ## Passing out and waking: the stretch sheet. Its first frames lower her
 ## into a crouch (held while she is "down"); the whole sheet is her waking.
 const COLLAPSE_ANIM := "stretch"
@@ -909,14 +911,16 @@ func _sync_player(dt: float) -> void:
 				player.step(dt)
 		return
 	if world.is_busy():
-		# Eating or drinking: lap / chew (the lick animation) until done.
+		# Eating or drinking: lap / chew (the lick animation; drinking uses a
+		# kept drink animation if Fern has one) until done.
+		var act := DRINK_ANIM if world.action == "drink" and player.has_anim(DRINK_ANIM) else ACTION_ANIM
 		if _action_seen != world.action:
 			_action_seen = world.action
-			player.play(ACTION_ANIM, true)
+			player.play(act, true)
 		_still = 0.0
 		player.step(dt)
 		if player.finished():
-			player.play(ACTION_ANIM, true)
+			player.play(act, true)
 		return
 	if world.crouching:
 		# Stalking: low, shuffling between the two lowest stretch frames.

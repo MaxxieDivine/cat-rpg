@@ -20,12 +20,17 @@ extends Control
 ## the animation, Page Up / Page Down (or [ / ]) the cat, O / F / G toggle
 ## onion skin, feet line and grid, Esc goes back. Pad: d-pad as the arrows,
 ## South plays / pauses, shoulders change the cat, East / Back go back.
-## Stage 2 (drawing) and later stages build on this screen; see
-## docs/systems/studio.md.
+## Generate (the Generate toggle, or N): a list of animations the cat could
+## use (data/anim_ideas.json, scripts/core/anim_gen.gd); tap one, then
+## "Generate animation" drafts it from the cat's idle frame and plays it on
+## the stage. Keep makes it one of the cat's animations (the game can play
+## it); Toss drops it.
+## See docs/systems/studio.md.
 
 signal back_requested
 
 const StudioData := preload("res://scripts/core/studio.gd")
+const AnimGen := preload("res://scripts/core/anim_gen.gd")
 const JsonData := preload("res://scripts/core/json_data.gd")
 const AssetCatalog := preload("res://scripts/core/asset_catalog.gd")
 const GameStrings := preload("res://scripts/core/game_strings.gd")
@@ -98,6 +103,20 @@ var onion_button: Button
 var feet_button: Button
 var grid_button: Button
 var colours_label: Label
+var gen_button: Button
+## Generate mode: the idea list and Generate / Keep / Toss replace the
+## colours.
+var gen_mode := false
+var idea_buttons: Array[Button] = []
+## The idea picked in the list ("" = none).
+var gen_idea := ""
+## A draft is showing on the stage (not yet kept or tossed).
+var draft := false
+var draft_anim: Dictionary = {}
+var make_button: Button
+var keep_button: Button
+var toss_button: Button
+var gen_note: Label
 var swatches: Array[ColorRect] = []
 var strip: Array[Button] = []
 var strip_first := 0
@@ -198,6 +217,20 @@ func _ready() -> void:
 		overlay.queue_redraw())
 	colours_label = _label("Colours", 16)
 	colours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	gen_button = _toggle("Generate", GameStrings.text("studio.gen.toggle"), gen_mode)
+	gen_button.toggled.connect(set_generate)
+	make_button = _button("MakeAnim", GameStrings.text("studio.gen.make"))
+	make_button.pressed.connect(func() -> void: generate(gen_idea))
+	keep_button = _button("Keep", GameStrings.text("studio.gen.keep"))
+	keep_button.pressed.connect(keep_draft)
+	toss_button = _button("Toss", GameStrings.text("studio.gen.toss"))
+	toss_button.pressed.connect(toss_draft)
+	gen_note = _label("GenNote", 14)
+	gen_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	gen_note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	gen_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Clipped to the room left above the strip.
+	gen_note.clip_text = true
 
 	var start := 0
 	for i in cat_list.size():
@@ -310,6 +343,7 @@ func show_cat(i: int, anim: String = "") -> void:
 	if cat_list.is_empty():
 		return
 	cat_index = posmod(i, cat_list.size())
+	draft = false
 	var c := current_cat()
 	last_cat = str(c["id"])
 	cat_label.text = GameState.format_text(str(c["name"]))
@@ -318,6 +352,7 @@ func show_cat(i: int, anim: String = "") -> void:
 	for j in anims.size():
 		if anims[j]["name"] == anim:
 			idx = j
+	_refresh_ideas()
 	show_anim(idx)
 
 
@@ -327,10 +362,21 @@ func show_anim(i: int) -> void:
 	if anims.is_empty():
 		return
 	anim_index = posmod(i, anims.size())
+	draft = false
 	var a := current_anim()
 	last_anim = str(a["name"])
 	anim_label.text = anim_display(str(a["name"]))
-	var tex := AssetCatalog.texture("cat.%s.%s" % [current_cat()["id"], a["name"]])
+	var tex: Texture2D
+	if str(a["made"]) == "generated":
+		tex = AnimGen.texture(str(current_cat()["id"]), str(a["name"]))
+	else:
+		tex = AssetCatalog.texture("cat.%s.%s" % [current_cat()["id"], a["name"]])
+	_show_sheet(tex, a)
+	source_label.text = _source_text(a)
+
+
+## Puts a sheet on the stage from its first frame.
+func _show_sheet(tex: Texture2D, a: Dictionary) -> void:
 	var img: Image = tex.get_image() if tex != null else null
 	var fpx: int = data.frame_px()
 	sheet = {
@@ -343,7 +389,6 @@ func show_anim(i: int) -> void:
 	crop = StudioData.used_rect(img, fpx, data.feet_px())
 	cat_sprite.texture = tex
 	onion_sprite.texture = tex
-	source_label.text = _source_text(a)
 	_time = 0.0
 	frame = 0
 	if metrics != null:
@@ -352,13 +397,20 @@ func show_anim(i: int) -> void:
 
 
 func anim_display(n: String) -> String:
-	return GameStrings.text("gallery.anim." + n) if GameStrings.has("gallery.anim." + n) else n.replace("_", " ").capitalize()
+	if GameStrings.has("gallery.anim." + n):
+		return GameStrings.text("gallery.anim." + n)
+	var i := AnimGen.idea(n)
+	if not i.is_empty():
+		return str(i["label"])
+	return n.replace("_", " ").capitalize()
 
 
 func _source_text(a: Dictionary) -> String:
 	match str(a["made"]):
 		"recipe":
 			return GameStrings.text("studio.made.recipe")
+		"generated":
+			return GameStrings.text("studio.made.generated")
 		"recolour":
 			var from := str(a["from"])
 			return GameStrings.text("studio.made.recolour", {"name": GameState.format_text(data.cat_name(from))})
@@ -395,7 +447,7 @@ func _show_frame() -> void:
 	onion_sprite.visible = onion and n > 1
 	onion_sprite.region_rect = Rect2(Vector2(crop.position) + Vector2(prev * fpx, 0), Vector2(crop.size))
 	frame_colours = StudioData.colours(sheet.get("image"), fpx, frame)
-	var a := current_anim()
+	var a := draft_anim if draft else current_anim()
 	var fps := float(sheet.get("fps", 8.0))
 	var how := GameStrings.text("studio.loops") if int(sheet.get("loops", 0)) == 0 else GameStrings.text("studio.once", {"n": int(sheet["loops"])})
 	caption.text = GameStrings.text("studio.caption", {
@@ -414,6 +466,130 @@ func _show_frame() -> void:
 
 func _update_buttons() -> void:
 	play_button.text = GameStrings.text("studio.pause" if playing else "studio.play")
+
+
+# --- Generate ------------------------------------------------------------
+
+## Opens or closes the idea list (the colours show again when closed).
+func set_generate(on: bool) -> void:
+	gen_mode = on
+	gen_button.set_pressed_no_signal(on)
+	if not on and draft:
+		toss_draft()
+	_refresh_ideas()
+	if metrics != null:
+		layout(metrics)
+
+
+## One button per idea the cat can still generate; the picked one shows
+## green. The note says what to do next.
+func _refresh_ideas() -> void:
+	var cat_id := str(current_cat().get("id", ""))
+	var list := AnimGen.ideas_for(cat_id)
+	var ids: Array = list.map(func(i: Dictionary) -> String: return i["id"])
+	if not ids.has(gen_idea):
+		gen_idea = str(ids[0]) if not ids.is_empty() else ""
+	while idea_buttons.size() < list.size():
+		var b := _toggle("Idea%d" % idea_buttons.size(), "", false)
+		var slot := idea_buttons.size()
+		b.pressed.connect(func() -> void: pick_idea(slot))
+		idea_buttons.append(b)
+	for i in idea_buttons.size():
+		var b := idea_buttons[i]
+		b.visible = gen_mode and i < list.size()
+		if i < list.size():
+			b.text = str(list[i].get("short", list[i]["label"]))
+			b.tooltip_text = str(list[i]["why"])
+			b.set_meta("idea", str(list[i]["id"]))
+			b.set_pressed_no_signal(str(list[i]["id"]) == gen_idea)
+	var who := GameState.format_text(str(current_cat().get("name", "")))
+	if gen_note.has_meta("kept"):
+		# Just kept: the note says so until the next change.
+		gen_note.remove_meta("kept")
+	elif not AnimGen.can_generate(cat_id):
+		gen_note.text = GameStrings.text("studio.gen.cant", {"name": who})
+	elif draft:
+		gen_note.text = GameStrings.text("studio.gen.look", {"why": str(AnimGen.idea(gen_idea).get("why", ""))})
+	elif gen_idea != "":
+		var it := AnimGen.idea(gen_idea)
+		gen_note.text = GameStrings.text("studio.gen.picked", {"label": str(it["label"]), "why": str(it["why"])})
+	elif list.is_empty():
+		gen_note.text = GameStrings.text("studio.gen.all_done", {"name": who})
+	else:
+		gen_note.text = GameStrings.text("studio.gen.pick", {"name": who})
+	_show_gen_buttons()
+
+
+## Picks idea button `slot` (the list stays; nothing generates yet).
+func pick_idea(slot: int) -> void:
+	if slot < 0 or slot >= idea_buttons.size() or not idea_buttons[slot].visible:
+		return
+	gen_idea = str(idea_buttons[slot].get_meta("idea"))
+	_refresh_ideas()
+
+
+func _show_gen_buttons() -> void:
+	var has_idea := gen_idea != ""
+	make_button.visible = gen_mode and not draft and has_idea
+	keep_button.visible = gen_mode and draft
+	toss_button.visible = gen_mode and draft
+	gen_note.visible = gen_mode
+	colours_label.visible = not gen_mode
+	# The viewer's toggles make room for the list while it's open.
+	for t: Button in [onion_button, feet_button, grid_button]:
+		t.visible = not gen_mode
+	_update_swatches()
+
+
+## Drafts idea `id` for the cat showing and plays it on the stage.
+func generate(id: String) -> void:
+	var cat_id := str(current_cat().get("id", ""))
+	var img := AnimGen.draft(cat_id, id)
+	if img == null:
+		return
+	gen_idea = id
+	var sp := AnimGen.spec(id)
+	draft_anim = {"name": id, "fps": float(sp["fps"]), "stride_px": 0.0, "loops": 0, "made": "draft", "from": ""}
+	draft = true
+	_show_sheet(ImageTexture.create_from_image(img), draft_anim)
+	draft = true
+	anim_label.text = anim_display(id)
+	source_label.text = GameStrings.text("studio.made.draft")
+	set_playing(true)
+	_refresh_ideas()
+	if metrics != null:
+		layout(metrics)
+
+
+## Keeps the draft: it becomes one of the cat's animations (saved on this
+## device; the game plays it too) and the viewer shows it as one.
+func keep_draft() -> void:
+	if not draft:
+		return
+	var cat_id := str(current_cat().get("id", ""))
+	var id := gen_idea
+	if not AnimGen.keep(cat_id, id):
+		gen_note.text = GameStrings.text("studio.gen.not_saved")
+		return
+	draft = false
+	cat_list = data.cats()
+	show_cat(cat_index, id)
+	gen_note.text = GameStrings.text("studio.gen.kept", {"anim": anim_display(id), "name": GameState.format_text(str(current_cat()["name"]))})
+	gen_note.set_meta("kept", true)
+	_refresh_ideas()
+	if metrics != null:
+		layout(metrics)
+
+
+## Drops the draft and goes back to the animation that was showing.
+func toss_draft() -> void:
+	if not draft:
+		return
+	draft = false
+	show_anim(anim_index)
+	_refresh_ideas()
+	if metrics != null:
+		layout(metrics)
 
 
 # --- Drawing -------------------------------------------------------------
@@ -459,7 +635,7 @@ func _update_swatches() -> void:
 		swatches.append(r)
 	for i in swatches.size():
 		var r := swatches[i]
-		r.visible = i < frame_colours.size()
+		r.visible = not gen_mode and i < frame_colours.size()
 		if r.visible:
 			r.color = frame_colours[i]["color"]
 			r.tooltip_text = frame_colours[i]["hex"]
@@ -528,11 +704,15 @@ func layout(m) -> void:
 	title_label.position = m.snap(Vector2(x, top))
 	x += title_label.size.x + GAP
 	var corner := 2.0 * tall + 2.0 * inset
-	var cat_w := clampf(safe.end.x - corner - x - 2.0 * (tall + GAP), tall * 2.0, 220.0)
+	var gen_w := maxf(tall, gen_button.get_combined_minimum_size().x + 16.0)
+	var cat_w := clampf(safe.end.x - corner - x - 2.0 * (tall + GAP) - gen_w - GAP * 2.0, tall * 2.0, 220.0)
 	for c: Control in [cat_prev, cat_label, cat_next]:
 		c.size = Vector2(cat_w if c == cat_label else tall, tall)
 		c.position = m.snap(Vector2(x, top))
 		x += c.size.x + GAP
+	# Generate, after the cat it makes animations for.
+	gen_button.size = Vector2(gen_w, tall)
+	gen_button.position = m.snap(Vector2(x + GAP, top))
 	# The frame strip along the foot.
 	var strip_y := safe.end.y - inset * 0.5 - tall
 	var mid_top := top + tall + GAP + 4.0
@@ -570,10 +750,24 @@ func layout(m) -> void:
 	anim_next.position = m.snap(Vector2(px + pw - tall, y))
 	y += tall + GAP
 	y = _flow([play_button, step_back, step_fwd, slow_button], px, y, pw, tall)
+	var list_y := y
 	y = _flow([onion_button, feet_button, grid_button], px, y, pw, tall)
 	colours_label.size = Vector2(pw, 24.0)
 	colours_label.position = m.snap(Vector2(px, y))
 	_place_swatches()
+	if gen_mode:
+		# The list takes the toggles' and the colours' place.
+		y = list_y
+		var shown: Array = idea_buttons.filter(func(b: Button) -> bool: return b.visible)
+		if not shown.is_empty():
+			y = _flow(shown, px, y, pw, tall)
+		var acts: Array = [keep_button, toss_button] if draft else ([make_button] if make_button.visible else [])
+		if not acts.is_empty():
+			y = _flow(acts, px, y, pw, tall)
+		var room := strip_y - GAP - y
+		gen_note.visible = room >= 18.0
+		gen_note.position = m.snap(Vector2(px, y))
+		gen_note.size = Vector2(pw, maxf(0.0, room))
 	# The strip's size depends on the screen: rebuild it, then place it.
 	_update_strip()
 
@@ -674,6 +868,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				feet_button.button_pressed = not feet
 			KEY_G:
 				grid_button.button_pressed = not grid
+			KEY_N:
+				gen_button.button_pressed = not gen_mode
 			_:
 				handled = false
 	elif pad != null and pad.pressed:
@@ -716,4 +912,9 @@ func stats() -> Dictionary:
 		"k": k,
 		"crop": [crop.position.x, crop.position.y, crop.size.x, crop.size.y],
 		"strip": [strip_first, strip.filter(func(b: Button) -> bool: return b.visible).size()],
+		"generate": gen_mode,
+		"idea": gen_idea,
+		"draft": draft,
+		"ideas": idea_buttons.filter(func(b: Button) -> bool: return b.visible).map(func(b: Button) -> String: return str(b.get_meta("idea"))),
+		"kept": AnimGen.kept_for(str(current_cat().get("id", ""))),
 	}
