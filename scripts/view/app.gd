@@ -11,7 +11,7 @@ extends Control
 ## (always), F1 or the "Scenes" debug button in the game (debug overlay on)
 ## open it; a pick starts the game if needed and jumps there (game.jump_to()).
 ## Its test screens (the combat sandbox, combat_sandbox.gd; the gallery,
-## gallery.gd) replace the title or the game; their Back brings the title
+## gallery.gd; Cat Studio, studio.gd) replace the title or the game; their Back brings the title
 ## back with scene select open. A gallery area tile starts a fresh game in
 ## that area (game.visit_area()); while that visit lasts a "Gallery" button
 ## at the top (right of centre, clear of the joystick's half) goes back to
@@ -28,6 +28,7 @@ const VolumeButton := preload("res://scripts/view/volume_button.gd")
 const SceneSelect := preload("res://scripts/view/scene_select.gd")
 const CombatSandbox := preload("res://scripts/view/combat_sandbox.gd")
 const Gallery := preload("res://scripts/view/gallery.gd")
+const Studio := preload("res://scripts/view/studio.gd")
 const BUILD_PATH := "res://data/build.json"
 
 ## Inspector hooks for trying values (0 = use Settings): camera zoom 1..3
@@ -42,6 +43,8 @@ var game: Control
 var sandbox: Control
 ## The gallery, while it is open (instead of the title or the game).
 var gallery: Control
+## Cat Studio, while it is open (instead of the title or the game).
+var studio: Control
 ## The game was started from a gallery area tile: the Gallery button shows.
 var gallery_visit := false
 var gallery_button: Button
@@ -160,6 +163,8 @@ func _ready() -> void:
 			sandbox.held = false
 		if gallery != null:
 			gallery.held = false
+		if studio != null:
+			studio.held = false
 		_place_hud())
 	Player.area_changed.connect(func(_a: String, _s: String) -> void: _update_hud())
 	build_text = read_build_text()
@@ -216,6 +221,8 @@ func open_scene_select() -> void:
 		sandbox.held = true
 	if gallery != null:
 		gallery.held = true
+	if studio != null:
+		studio.held = true
 	scene_select.open()
 	_place_hud()
 
@@ -230,11 +237,11 @@ func _on_scene_picked(id: String) -> void:
 	_place_hud()
 
 
-## Opens a scene select test screen: "combat_sandbox" or "gallery"
-## replaces the title or the game (which is dropped: neither is a story
+## Opens a scene select test screen: "combat_sandbox", "gallery" or
+## "studio" (Cat Studio) replaces the title or the game (which is dropped: neither is a story
 ## point).
 func open_screen(id: String) -> void:
-	if id != "combat_sandbox" and id != "gallery":
+	if not id in ["combat_sandbox", "gallery", "studio"]:
 		push_warning("app: no screen '%s'" % id)
 		return
 	# A tap / click / key press: browsers allow fullscreen here.
@@ -255,6 +262,11 @@ func open_screen(id: String) -> void:
 		move_child(gallery, 1)
 		gallery.back_requested.connect(close_sandbox)
 		gallery.visit_requested.connect(visit_area)
+	elif id == "studio":
+		studio = Studio.new()
+		add_child(studio)
+		move_child(studio, 1)
+		studio.back_requested.connect(close_sandbox)
 	else:
 		sandbox = CombatSandbox.new()
 		add_child(sandbox)
@@ -274,10 +286,10 @@ func visit_area(id: String) -> void:
 	_place_hud()
 
 
-## The sandbox's or the gallery's Back: the title screen with scene
-## select open.
+## The sandbox's, the gallery's or the Studio's Back: the title screen
+## with scene select open.
 func close_sandbox() -> void:
-	if sandbox == null and gallery == null:
+	if sandbox == null and gallery == null and studio == null:
 		return
 	_close_sandbox()
 	_make_title()
@@ -294,6 +306,10 @@ func _close_sandbox() -> void:
 		gallery.queue_free()
 		remove_child(gallery)
 		gallery = null
+	if studio != null:
+		studio.queue_free()
+		remove_child(studio)
+		studio = null
 
 
 func relayout() -> void:
@@ -315,6 +331,9 @@ func relayout() -> void:
 	if gallery != null:
 		gallery.layout(metrics)
 		gallery.set_paused(portrait)
+	if studio != null:
+		studio.layout(metrics)
+		studio.set_paused(portrait)
 	scene_select.layout(metrics)
 	_place_hud()
 	_place_buttons()
@@ -440,10 +459,11 @@ func _update_hud() -> void:
 			"logic_ms": snappedf(logic_ms, 0.01),
 			"fullscreen_button": fullscreen_button.visible,
 			"fullscreen": ScreenMetrics.is_fullscreen(),
-			"screen": "game" if game != null else ("sandbox" if sandbox != null else ("gallery" if gallery != null else "title")),
+			"screen": "game" if game != null else ("sandbox" if sandbox != null else ("gallery" if gallery != null else ("studio" if studio != null else "title"))),
 			"combat": sandbox.stats() if sandbox != null else {},
 			"gallery": gallery.stats() if gallery != null else {},
 			"gallery_visit": gallery_visit,
+			"studio": studio.stats() if studio != null else {},
 			"view_scale": game.view_scale if game != null else 0,
 			"touch_controls": game.touch.visible if game != null else false,
 			"player": [game.world.player_pos.x, game.world.player_pos.y] if game != null else [],
@@ -477,7 +497,7 @@ func _update_hud() -> void:
 
 
 func _place_hud() -> void:
-	hud.visible = (game == null and sandbox == null and gallery == null) or Settings.debug_overlay
+	hud.visible = (game == null and sandbox == null and gallery == null and studio == null) or Settings.debug_overlay
 	if metrics.ui_size == Vector2.ZERO:
 		return
 	var margin := 6.0
@@ -496,7 +516,7 @@ func _place_hud() -> void:
 		w = maxf(tall, room / debug_buttons.size() - 8.0)
 	# Always on the title screen (phones have no F1); in the game only F1 /
 	# the "Scenes" debug button, while the debug overlay is on.
-	scene_button.visible = game == null and sandbox == null and gallery == null and not scene_select.is_open
+	scene_button.visible = game == null and sandbox == null and gallery == null and studio == null and not scene_select.is_open
 	if scene_button.visible:
 		var inset := float(JsonData.load_dict("res://data/tuning.json").get("ui", {}).get("button_inset", 12))
 		scene_button.size = Vector2(maxf(tall * 2.5, scene_button.get_combined_minimum_size().x + 16.0), tall)
