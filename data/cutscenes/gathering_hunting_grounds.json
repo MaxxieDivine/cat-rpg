@@ -1,0 +1,16 @@
+{
+	"id": "gathering_hunting_grounds",
+	"_note": "The Gathering trip, 2.17: the stop talk in the Hunting Grounds (a talk spot in hunting_grounds.json). Larch steps onto the path and the tribe gathers below him (markers / zones in hunting_grounds.json); Larch and Rook tell her how a Gathering works, the full-moon truce and how different the four tribes are. Control comes back after the last line, and the tribe follows again (game.gd).",
+	"steps": [
+		{"move": "larch", "to": [422, 158], "speed": 50, "wait": false},
+		{"gather": ["rook", "wick", "bram", "sorrel"], "zone": "TripTalk", "toward": "TripTalkSpot", "fern": true, "speed": 50},
+		{"say": "larch", "text": "{player_name}, before we go on, you should know how a Gathering works."},
+		{"say": "larch", "text": "Four tribes share this forest. Once a moon, when it's full, we all meet in peace."},
+		{"say": "rook", "text": "No claws and no fights, whoever sits next to you. That's the truce."},
+		{"say": "larch", "text": "The Rustling Leaves live in the thick forest. They hear a mouse before it moves."},
+		{"say": "larch", "text": "The Flapping Wings run on the open moor. The Stealthy Paws keep to the dark pines."},
+		{"say": "rook", "text": "Each tribe hunts its own way, and none of them think much of river cats."},
+		{"say": "fern", "text": "And tonight we tell them all about the rogues?"},
+		{"say": "larch", "text": "We do. Whether they'll listen is another matter."}
+	]
+}

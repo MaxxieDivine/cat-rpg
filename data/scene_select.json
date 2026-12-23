@@ -20,6 +20,8 @@
 		{"id": "rebuilding", "label": "Rebuilding", "base": "morning_after", "flags": {"raid": "rebuild"}, "area": "camp", "pos": [452, 220], "facing": -1},
 		{"id": "rebuild_last_jobs", "label": "Rebuild: last jobs", "base": "rebuilding", "flags": {"fixed_apprentices": true, "fixed_warriors": true, "fixed_leader": true}, "repair": ["den_apprentices", "den_warriors", "den_leader"], "story": {"rebuild": {"brought": {"apprentices": {"branch": 2, "bark": 1}, "warriors": {"branch": 2, "bark": 2}, "leader": {"branch": 2, "bark": 1}}}}, "area": "camp", "pos": [452, 220], "facing": -1},
 		{"id": "camp_rebuilt", "label": "Camp rebuilt", "base": "rebuild_last_jobs", "flags": {"raid": "rebuilt", "camp_rebuilt": true}, "repair": ["pile", "paths", "ground"], "area": "camp", "pos": [452, 220], "facing": -1},
+		{"id": "gathering_leaving", "label": "Gathering: leaving camp", "base": "camp_rebuilt", "flags": {"gathering": "called", "night": true}, "story": {"gathering": {"sent": true}}, "area": "camp", "pos": [530, 222], "facing": 1},
+		{"id": "gathering_hunting_grounds", "label": "Gathering: Hunting Grounds", "base": "gathering_leaving", "flags": {"gathering": "out"}, "area": "hunting_grounds", "spawn": "from_camp"},
 		{"id": "river_crossing", "label": "River crossing (test)", "area": "river_crossing", "spawn": "start"}
 	]
 }

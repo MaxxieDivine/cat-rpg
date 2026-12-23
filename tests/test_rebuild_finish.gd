@@ -325,7 +325,7 @@ func test_the_finishing_scene() -> void:
 	check(not story.rebuilding(gs), "the rebuild is over")
 	check(not story.rebuild_done_due(gs), "once")
 	check_eq(story.goal_key(gs), "", "no goal")
-	check(not story.blocks_patrols(gs), "patrols again")
+	check(story.blocks_patrols(gs) and story.gathering_due(gs), "no patrols yet: Larch's call to the Gathering comes next (test_gathering.gd)")
 	check(story.rebuild_patrol(gs).is_empty(), "the deputy's own patrols again")
 	var w2 = Areas.new().load_world("camp", tuning, gs)
 	check(not w2.props.any(func(p): return p["piece"] != ""), "no debris")
