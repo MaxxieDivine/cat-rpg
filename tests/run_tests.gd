@@ -37,6 +37,7 @@ const SUITES := [
 	"res://tests/test_specials.gd",
 	"res://tests/test_app_focus.gd",
 	"res://tests/test_gallery.gd",
+	"res://tests/test_studio.gd",
 	"res://tests/app_smoke.gd",
 	"res://tests/dialogue_smoke.gd",
 	"res://tests/needs_smoke.gd",
@@ -55,6 +56,7 @@ const SUITES := [
 	"res://tests/rebuild_finish_smoke.gd",
 	"res://tests/combat_smoke.gd",
 	"res://tests/gallery_smoke.gd",
+	"res://tests/studio_smoke.gd",
 	"res://tests/footsteps_smoke.gd",
 	"res://tests/perf_smoke.gd",
 ]

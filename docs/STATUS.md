@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-22 · main at `478f917` (PR #43) · live at https://maxxiedivine.github.io/cat-rpg/
+Updated 2026-12-23 · main at `b489a03` (PR #44) · live at https://maxxiedivine.github.io/cat-rpg/
 
 This is the one place that says what's built and what's next. Every PR updates it. After each merged part, Max pastes it into the planning project as `claude/status.md`. Roadmap numbers (1.2, C.1, 2.14) are from the planning project's roadmap.
 
@@ -8,11 +8,13 @@ This is the one place that says what's built and what's next. Every PR updates i
 **Combat sandbox, Part E: commanding Wick** (the pause menu and his specials). Spec and handoff notes: `docs/milestones/combat-sandbox.md`.
 
 ## Next up
-1. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Fern's warrior name, the Vex reveal. Violet is built but not placed: add her NPC entry where Fern meets her on the trip. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
+1. Cat Studio stage 2 (pixel editor), once Max has looked at stage 1. Plan: Claude Doc "Cat Studio: our own pixel art and animation app (plan)"; notes in `docs/systems/studio.md`.
+2. The Gathering (2.17 to 2.21): the trip, the Great Hollow, Fern's warrior name, the Vex reveal. Violet is built but not placed: add her NPC entry where Fern meets her on the trip. Its spec is still only in the planning project; direction notes (the three beats, who the rogues are, what comes after) are in `docs/planning/gathering-and-beyond.md`.
 
 ## Done (newest first)
 | Date | What | PR | Roadmap |
 | --- | --- | --- | --- |
+| 2026-12-23 | Cat Studio, stage 1 (Scene select > Cat Studio): every cat's animations frame by frame, big and crisp, with onion skin, a feet line, a pixel grid, Play / Pause / step / Slow, a frame strip and the colours each frame uses; says where each animation's frames come from (pack, recolour, recipe). Landscape, like the game. Tests pass headless and with a display; phone, small phone and desktop screenshots checked | (this PR) | (new) |
 | 2026-12-22 | New cat animations from existing frames, for review: `tools/compose_anim.gd` (recipes in `data/anim_recipes/`, whole-pixel moves only, never writes over pack art) and Fern's test stalk, pounce and tail flick; the gallery's new Animations tab plays each beside the animations it was made from (Slow, Previous / Next). Nothing in the game plays them yet; the fox doesn't have them yet. Tests pass headless; gallery screenshots checked with a display | #44 | (new) |
 | 2026-12-22 | Raid E: drag the 4 pieces of debris off the paths and smooth 3 patches of scratched ground (3 presses each, the claw marks fade); new checklist row "Ground smoothed"; Rook offers a hunting patrol for the pile (Bram and Wick, five prey; any prey on the pile counts, it fills, the rogues' bones go); with everything done Larch's closing line under the rock, `camp_rebuilt`, nothing wrecked. Scene select: Rebuild: last jobs, Camp rebuilt. 480 tests pass headless; desktop and phone screenshots checked | #43 | 2.16 |
 | 2026-12-21 | River crossing (test scene): Scene select > "River crossing (test)". A wide river with stepping stones; aim with the stick and press interact to hop (the pounce leap), landing only on stones, so no falling and no wading in. One fork: the wrong branch ends at a gravel bar with a sprig of catmint (a one-time find, flag `found_catmint`, ready for a future item system). Not on the way anywhere yet, no exits. 464 tests pass headless and with a display; desktop and phone screenshots checked | #42 | (new) |
@@ -53,6 +55,7 @@ Max played the fox fight: **fine as it is for now**, not urgent. Improvements fo
 
 ## Phone checks still open
 These sessions ended without seeing the build on a real phone. Max, tick off what you've already checked.
+- [ ] Cat Studio: Scene select > Cat Studio; flip through a few cats and animations, pause and step through Fern's tail flick, try the frame strip and the Onion skin / Feet line / Grid toggles
 - [ ] Animations tab: Scene select > Gallery > Animations; flip through stalk, pounce and tail flick, try Slow
 - [ ] Raid E: Scene select > Rebuild: last jobs; clear a path and smooth a patch with the paw button, take Rook's patrol, bring prey to the pile, finish for Larch's line
 - [ ] River crossing (test): hop across with the joystick and paw button, take the wrong branch for the catmint, hop back
@@ -70,6 +73,7 @@ These sessions ended without seeing the build on a real phone. Max, tick off wha
 - [ ] Mobile readability pass (`3897468`)
 
 ## Decisions
+- 2026-12-23: Cat Studio is our own tool, built in the game (no PixelLab or other paid tool; Max, 2026-12-22). Stage 1 first. Choices Max can change: it's landscape like the rest of the game; it lists every cat in cats.json, extras (fox, sleepers, captives, rogues) included; every animation loops in it, one-shots too; buttons are tap-only and keys drive it directly.
 - 2026-12-22: New cat animations are built from the frames we have first (Max's plan); Fern's stalk, pounce and tail flick are for review in the gallery only. Step 5 of the plan (recolours for the cats sharing Fern's frames, i.e. the fox; docs) waits on Max's yes. Choices Max can change: the Animations tab shows animations in place (no travel), Slow is a quarter speed.
 - 2026-12-22: Raid E choices Max can change: dragging debris aside or smoothing works with something in Fern's mouth (paws); debris "counts as a branch" by giving Fern a branch to carry when her mouth is empty and a den still needs one; scratched ground is 3 patches of 2 claw marks, 3 presses each, with its own checklist row; any prey on the pile counts, not only prey from Rook's patrol; the bones go with the first prey; Larch gathers the tribe again for his line.
 - 2026-12-21: Platforming is a mini-game for getting around, not a skill test. The river crossing is plain aim-and-hop (no timing) and its first find is catmint; both are defaults until the customer weighs in. It is a test scene in Scene select until it has a place on the map.
