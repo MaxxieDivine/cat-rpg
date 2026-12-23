@@ -1,0 +1,17 @@
+{
+	"_note": "The Gathering trip, 2.17: from 'Camp rebuilt' Larch calls the tribe, then Fern follows the arrow out of camp, through the Hunting Grounds (bubbles and the stop talk) into Hunting Grounds 2, turning back once like a player looking around. Played walking and trotting, because the tribe has to keep pace either way.",
+	"id": "gathering_setting_out",
+	"label": "Gathering: setting out",
+	"preset": "camp_rebuilt",
+	"requires_presets": ["gathering_leaving"],
+	"requires_note": "the Gathering trip, 2.17",
+	"styles": ["walk", "trot"],
+	"steps": [
+		{"do": "scenes", "say": "watch Larch's call"},
+		{"do": "go", "to": {"arrow": true}, "until_area": "hunting_grounds", "say": "follow the arrow out of camp"},
+		{"do": "go", "to": {"pos": [300, 220]}, "say": "walk into the Hunting Grounds"},
+		{"do": "turn_back", "s": 2},
+		{"do": "go", "to": {"arrow": true}, "until_area": "hunting_grounds_2", "max_s": 150, "say": "follow the arrow to Hunting Grounds 2"},
+		{"do": "idle", "s": 5, "say": "stand still on arrival"}
+	]
+}

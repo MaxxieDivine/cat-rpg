@@ -1,0 +1,23 @@
+{
+	"_note": "The playtester (tools/playtest/, docs/systems/playtester.md): how it plays and what counts as a finding. body_px = one body length (Fern's walk frame is 23 px nose to tail). The reader waits read_pad_s + characters / read_cps after a line finishes typing, then presses interact. A follower counts as behind when it is more than lag_body body lengths from its place in line (its spot on Fern's trail) for lag_min_s or longer. stuck_s: pushing the stick without moving. A heap: heap_cats or more of Fern and her followers each with its sprite over another's (feet closer than heap_px [x, y]), for heap_min_s. Screenshots every shot_every_s of free play, plus one per bubble line (shot_delay_s after it appears), when a follower first falls behind, and when Fern gets stuck; at most max_shots per run.",
+	"body_px": 23,
+	"read_cps": 16,
+	"read_pad_s": 0.6,
+	"settle_s": 1.0,
+	"lag_body": 2.0,
+	"lag_min_s": 1.0,
+	"stuck_s": 1.0,
+	"heap_px": [16, 8],
+	"heap_cats": 3,
+	"heap_min_s": 1.5,
+	"bubble_far_body": 6.0,
+	"bubble_offscreen_s": 0.5,
+	"long_lock_s": 20,
+	"silent_lock_s": 3.0,
+	"typing_slow_s": 4.0,
+	"fade_long_s": 3.5,
+	"logic_ms_warn": 4.0,
+	"shot_every_s": 6.0,
+	"shot_delay_s": 0.4,
+	"max_shots": 30
+}
