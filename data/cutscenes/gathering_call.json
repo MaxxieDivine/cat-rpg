@@ -2,7 +2,7 @@
 	"id": "gathering_call",
 	"_note": "The Gathering trip, 2.17: right after the camp is rebuilt, Larch tells the tribe that the moon is full tonight and that Fern is coming (Max's draft lines from the Gathering milestone). Sets gathering = called and night; the fade 'then' brings the night where Fern stands, and the tribe walks to the camp entrance (game.gd _gathering_into()).",
 	"steps": [
-		{"camera": [452, 164], "s": 1.0},
+		{"camera": [452, 150], "s": 1.0},
 		{"face": "fern", "dir": "larch"},
 		{"say": "larch", "text": "Tonight the moon is full. The tribes meet at the Gathering, and they need to hear about these rogues."},
 		{"say": "larch", "text": "{player_name}, you're coming with us."},
