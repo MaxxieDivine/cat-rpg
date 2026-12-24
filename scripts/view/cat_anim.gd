@@ -6,6 +6,7 @@ extends Sprite2D
 ## report finished() when done. Cosmetic only: never touches game state.
 
 const AssetCatalog := preload("res://scripts/core/asset_catalog.gd")
+const AnimGen := preload("res://scripts/core/anim_gen.gd")
 const JsonData := preload("res://scripts/core/json_data.gd")
 const CATS_PATH := "res://data/cats.json"
 
@@ -59,6 +60,20 @@ func setup(id: String) -> void:
 		}
 		if rest == "":
 			rest = n
+	# Animations kept in Cat Studio's Generate (data/anim_ideas.json "kept",
+	# or kept on this device): generated from the idle frame.
+	for n: String in AnimGen.kept_for(id):
+		if anims.has(n):
+			continue
+		var tex := AnimGen.texture(id, n)
+		var sp := AnimGen.spec(n)
+		anims[n] = {
+			"texture": tex,
+			"frames": maxi(1, tex.get_width() / frame_px),
+			"fps": float(sp["fps"]),
+			"stride_px": 0.0,
+			"loops": int(sp["loops"]),
+		}
 	centered = false
 	region_enabled = true
 	crop = Rect2(0, 0, frame_px, frame_px)

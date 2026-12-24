@@ -1,0 +1,20 @@
+{
+	"_note": "Cat Studio's Generate list (scripts/core/anim_gen.gd, view scripts/view/studio.gd). Each idea is an animation Claude can draft from a cat's standing idle frame (its first idle frame, feet on feet_px, facing right): id = the animation's name once kept; short = the list's button, label / why = the animation's name and what it does; fps; steps = poses in order, each [dx, dy, tongue, drop, ticks]: the head (the 6x7 px block at the top right of the cat) moved dx px forward and dy px down, a red tongue pixel under the muzzle (1) or not (0), the shoulders lowered drop px, held for ticks frames. The neck between shoulders and head is filled in the cat's own colours. Only cats with an idle animation can generate. kept = generated animations added to the game for everyone ([{cat, anim}]); Keep in the Studio adds one on that device (user://studio_kept.json) until Claude copies it here.",
+	"ideas": [
+		{"id": "drink", "short": "Drink", "label": "Drink from the water", "why": "Head down to the water, four laps, then back up", "fps": 10,
+			"steps": [[0, 0, 0, 0, 6], [1, 2, 0, 0, 1], [2, 4, 0, 1, 1], [3, 6, 0, 1, 1], [3, 7, 0, 1, 2],
+				[3, 7, 1, 1, 1], [3, 6, 0, 1, 1], [3, 7, 0, 1, 1],
+				[3, 7, 1, 1, 1], [3, 6, 0, 1, 1], [3, 7, 0, 1, 1],
+				[3, 7, 1, 1, 1], [3, 6, 0, 1, 1], [3, 7, 0, 1, 1],
+				[3, 7, 1, 1, 1], [3, 6, 0, 1, 1], [3, 7, 0, 1, 1],
+				[3, 6, 0, 1, 1], [2, 4, 0, 1, 1], [1, 2, 0, 0, 1], [0, 0, 0, 0, 6]]},
+		{"id": "sniff", "short": "Sniff", "label": "Sniff the air", "why": "Nose up for short sniffs, scenting prey or a rival", "fps": 10,
+			"steps": [[0, 0, 0, 0, 6], [0, -1, 0, 0, 1], [1, -2, 0, 0, 2],
+				[1, -1, 0, 0, 1], [1, -2, 0, 0, 2], [1, -1, 0, 0, 1], [1, -2, 0, 0, 2], [1, -1, 0, 0, 1], [1, -2, 0, 0, 4],
+				[0, -1, 0, 0, 1], [0, 0, 0, 0, 6]]},
+		{"id": "peer", "short": "Peer", "label": "Peer at something below", "why": "Head dips to watch the ground, like spotting a mouse in the grass", "fps": 10,
+			"steps": [[0, 0, 0, 0, 6], [1, 1, 0, 0, 1], [1, 2, 0, 0, 1], [2, 3, 0, 1, 1], [2, 4, 0, 1, 10],
+				[2, 3, 0, 1, 1], [2, 4, 0, 1, 6], [1, 2, 0, 0, 1], [1, 1, 0, 0, 1], [0, 0, 0, 0, 6]]}
+	],
+	"kept": []
+}
