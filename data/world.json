@@ -46,6 +46,14 @@
 		{"id": "leaders_rock", "rect": [426, 158, 1, 12], "talk_radius": 10, "prompt": [430, 146], "message": "camp.leaders_rock"},
 		{"id": "apprentices_den_door", "rect": [586, 100, 28, 1], "talk_radius": 14, "prompt": [600, 76], "label": "den.apprentices.name", "enter": "to_apprentices_den"}
 	],
+	"_talks_note": "Walk-and-talk spots (world.gd talks, game.gd _check_talks()): stepping into a rect plays its lines once as speech bubbles over the cats saying them while Fern keeps walking, or its cutscene as a stop talk. Speakers that aren't in the area are skipped.",
+	"talks": [
+		{"id": "setting_out", "rect": [560, 180, 140, 70], "when": {"gathering": "called"}, "lines": [
+			{"speaker": "larch", "text": "Is everyone here? Good."},
+			{"speaker": "rook", "text": "Stay close to each other tonight."},
+			{"speaker": "wick", "text": "My first Gathering. Yours too, {player_name}!"}
+		]}
+	],
 	"barriers": [
 		{"rect": [694, 188, 8, 56], "message": "story.stay_in_camp", "only_when": {"told_rook": true, "night": false, "rescue": null}}
 	],

@@ -41,6 +41,7 @@
 		"ramp": "grass_rival",
 		"plants": {"art": "decor.bracken", "seed": 6121, "every": 11, "jitter": 3, "offset": 5}
 	},
+	"on_arrive": {"when": {"gathering": "out"}, "message": "story.trip_continues"},
 	"scent_spots": [
 		{"id": "bank_1", "pos": [150, 132]},
 		{"id": "bank_2", "pos": [370, 134]},

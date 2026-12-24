@@ -103,5 +103,16 @@
 		},
 		"done_cutscene": "res://data/cutscenes/rebuild_done.json",
 		"pile_bones": "pile_bones"
+	},
+	"_gathering_note": "The Gathering trip, 2.17 (flag gathering). Once camp_rebuilt, call_cutscene plays in camp (Larch's full-moon call; sets gathering = called and night, then fades to night where Fern stands). Every cat in tribe walks to the camp entrance (patrols.json meet / meet_gap, walk_speed) and waits; leaving through the entrance (patrols.json entrance_exit) sets gathering = out, and from then on the tribe follows Fern (follow_gap px apart) into every outdoor area. goal_meet / goal_trip show under the needs bars; an arrow bobs arrow_back px before the next exit (next_exit, area -> exit id). Talks along the way are layout 'talks' (speech bubbles or a stop talk), each played once.",
+	"gathering": {
+		"call_cutscene": "res://data/cutscenes/gathering_call.json",
+		"tribe": ["larch", "rook", "wick", "bram", "sorrel"],
+		"walk_speed": 45,
+		"follow_gap": 22,
+		"goal_meet": "story.goal_meet",
+		"goal_trip": "story.goal_trip",
+		"next_exit": {"camp": "to_hunting_grounds", "hunting_grounds": "to_hunting_grounds_2"},
+		"arrow_back": 18
 	}
 }
