@@ -1764,21 +1764,43 @@ func followers() -> Array:
 
 
 ## A spot `n` follow gaps behind Fern (away from where she faces), clear of
-## colliders and inside the bounds, else her own spot.
+## colliders, inside the bounds and not on top of the cats already placed
+## nearer her (follow places 0..n-2), else her own spot.
 func _behind(n: int) -> Vector2:
-	# Straight behind; with no room there (just in from an edge), beside
-	# her, alternately above and below, so a big group doesn't stand in one
-	# heap; then closer behind.
-	var side := Vector2(-facing * 4.0 * n, (1.0 if n % 2 == 1 else -1.0) * 12.0 * ceilf(n / 2.0))
-	var tries: Array[Vector2] = [player_pos - Vector2(facing * follow_gap * n, 0), player_pos + side]
-	for k in [0.6, 0.3]:
-		tries.append(player_pos - Vector2(facing * follow_gap * n * k, 0))
-	tries.append(player_pos + side * 0.5)
-	for p in tries:
-		var r := footprint_rect(p, player_footprint)
-		if bounds.encloses(r) and not _prop_solids.any(func(s: Rect2) -> bool: return s.intersects(r)):
-			return p
-	return player_pos
+	# Straight behind if there is room; just in from an edge, the nearest
+	# free spot to it in rows above and below her, so a big group doesn't
+	# stand in one heap.
+	var ideal := player_pos - Vector2(facing * follow_gap * n, 0)
+	if _spot_free(ideal, n):
+		return ideal
+	var best := player_pos
+	var best_d := INF
+	for row in [0, 1, -1, 2, -2, 3, -3]:
+		for k in range(0, n + 1):
+			var p := player_pos + Vector2(-facing * follow_gap * k * 0.75, row * 12.0)
+			if p.distance_to(player_pos) < 10.0:
+				continue
+			var d := p.distance_to(ideal)
+			if d < best_d and _spot_free(p, n):
+				best = p
+				best_d = d
+	return best
+
+
+## Whether a follower may stand at `p`: inside the bounds, clear of props,
+## and its sprite not over Fern's or an earlier follower's (place < n-1).
+func _spot_free(p: Vector2, n: int) -> bool:
+	var r := footprint_rect(p, player_footprint)
+	if not bounds.encloses(r) or _prop_solids.any(func(s: Rect2) -> bool: return s.intersects(r)):
+		return false
+	var others: Array[Vector2] = [player_pos]
+	for npc in npcs:
+		if str(npc.get("mode", "")) == "follow" and int(npc.get("follow", 0)) < n - 1:
+			others.append(npc["pos"])
+	for o in others:
+		if absf(o.x - p.x) < 16.0 and absf(o.y - p.y) < 8.0:
+			return false
+	return true
 
 
 ## Starts Fern's trail afresh (on arriving): a straight line behind her, so
@@ -1788,6 +1810,10 @@ func reset_trail() -> void:
 	for i in range(4, 0, -1):
 		_trail.append(_behind(i))
 	_trail.append(player_pos)
+	# Followers stay where they were put until she walks off.
+	for npc in npcs:
+		if str(npc.get("mode", "")) == "follow":
+			npc["settled"] = true
 
 
 func _record_trail() -> void:
@@ -1812,11 +1838,31 @@ func trail_point(d: float) -> Vector2:
 	return at
 
 
+## How far back Fern's trail reaches (px).
+func trail_length() -> float:
+	var total := 0.0
+	var at: Vector2 = player_pos
+	for i in range(_trail.size() - 1, -1, -1):
+		total += at.distance_to(_trail[i])
+		at = _trail[i]
+	return total
+
+
 func _step_follower(npc: Dictionary, dt: float) -> bool:
-	var to := trail_point(follow_gap * (int(npc.get("follow", 0)) + 1))
+	var back := follow_gap * (int(npc.get("follow", 0)) + 1)
+	var to := trail_point(back)
 	var pos: Vector2 = npc["pos"]
 	var d := pos.distance_to(to)
 	npc["moving"] = false
+	# Fern standing still and this cat already near its place (just arrived
+	# beside her at an edge, or caught up): it waits where it stands, so the
+	# group doesn't close up into one heap on her; it falls in once she walks.
+	if player_vel.length() < 1.0 and npc.get("settled", false) and pos.distance_to(player_pos) <= back + follow_gap:
+		d = 0.0
+	if player_vel.length() >= 1.0:
+		npc["settled"] = false
+	elif d < 3.0 or trail_length() < back - 0.5:
+		npc["settled"] = true
 	if d < 1.0:
 		# Waiting: face Fern.
 		if absf(player_pos.x - pos.x) >= 2.0:
