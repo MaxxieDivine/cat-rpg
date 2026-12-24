@@ -18,6 +18,11 @@ extends "res://tests/test_base.gd"
 ##   the ones it takes frames from (a stage each, side by side in the safe
 ##   area, crisp), all playing; Next / Previous flip through them; Slow
 ##   slows them; on a small phone too;
+## - animation requests by touch: a page per request before those, versions
+##   A, B, C side by side, all playing, a thumb-sized Pick button under
+##   each; a pick is outlined, copied and worded for Claude, can be changed,
+##   and is still there on coming back; the live file's list replaces the
+##   build's while the gallery is open; on a small phone too;
 ## - with a display: each area tile gets a real drawing of its area, and
 ##   cats are drawn at whole device pixels per art pixel.
 ## With a display (--shots=<dir>) it saves screenshots (gallery_*).
@@ -25,7 +30,9 @@ extends "res://tests/test_base.gd"
 const ScreenMetrics := preload("res://scripts/view/screen_metrics.gd")
 const JsonData := preload("res://scripts/core/json_data.gd")
 const GalleryData := preload("res://scripts/core/gallery.gd")
+const AnimRequests := preload("res://scripts/core/anim_requests.gd")
 const GalleryView := preload("res://scripts/view/gallery.gd")
+const TEST_PICKS := "user://test_gallery_picks.json"
 const MAIN_SCENE := "res://scenes/app.tscn"
 
 const TARGET_PHONE := ["target_phone", Vector2i(923, 411), 2.625, [0.0, 0.0, 0.0, 30.0], true]
@@ -36,9 +43,17 @@ const DESKTOP := ["desktop", Vector2i(1280, 720), 1.0, [0.0, 0.0, 0.0, 0.0], fal
 func before_each() -> void:
 	GalleryView.last_tab = "areas"
 	GalleryView.last_page = {"areas": 0, "cats": 0, "anims": 0}
+	# No open requests unless a test puts some in.
+	AnimRequests.reset()
+	AnimRequests.use_live("{\"requests\": []}")
+	AnimRequests.picks_path = TEST_PICKS
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PICKS))
 
 
 func after_each() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PICKS))
+	AnimRequests.picks_path = "user://anim_picks.json"
+	AnimRequests.reset()
 	ScreenMetrics.override_dpr = 0.0
 	ScreenMetrics.override_insets_css = []
 	ScreenMetrics.override_touch = -1
@@ -305,6 +320,110 @@ func test_small_phone_animations_fit() -> void:
 		_check_stages(app, g, "small phone page %d" % p)
 	await _shot(app, "gallery_small_phone_anim")
 	_close(app)
+
+
+## Two made-up requests, with notes as long as real ones.
+func _two_requests() -> String:
+	var versions := [
+		{"key": "A", "note": "Tail straight up, a quiver and a nod", "fps": 10, "steps": [{"ticks": 3}, {"tail": "level"}, {"tail": "up", "ticks": 4}]},
+		{"key": "B", "note": "Calm: the tail curls into a hook, then a slow blink", "fps": 8, "steps": [{"ticks": 3}, {"tail": "hook", "eyes": "shut", "ticks": 4}]},
+		{"key": "C", "note": "Excited: little hops with the tail swishing", "fps": 12, "steps": [{"ticks": 3}, {"tail": "up", "shift": [0, -2], "air": true, "ticks": 4}]},
+	]
+	return JSON.stringify({"requests": [
+		{"id": "fern_hello", "cat": "fern", "anim": "zz_hello", "label": "Tail-up hello", "idea": "x", "versions": versions},
+		{"id": "wick_hello", "cat": "wick", "anim": "zz_hello", "label": "Wick says hello", "idea": "x", "versions": versions},
+	]})
+
+
+func test_requests_by_touch_pick_a_version() -> void:
+	AnimRequests.use_live(_two_requests())
+	var built := GalleryData.new().new_anims().size()
+	var app: Control = await _gallery(TARGET_PHONE)
+	var g: Control = app.gallery
+	await _tap_button(app, _center(g.tab_buttons["anims"]))
+	await _frames(2)
+	check_eq(g.pages, built + 2, "a page per request, then the built ones")
+	check_eq(g.stats()["request"], "fern_hello", "requests come first")
+	check_eq(g.stats()["stages"], ["A", "B", "C"], "three versions side by side")
+	check(g.anim_title.text.contains("Tail-up hello"), "named")
+	_check_stages(app, g, "phone request")
+	_check_picks(app, g, "phone request")
+	var before: Array = g.stages.map(func(st: Dictionary) -> int: return (st["sprite"] as Sprite2D).current_frame())
+	await _until(func() -> bool:
+		for j in 3:
+			if (g.stages[j]["sprite"] as Sprite2D).current_frame() == before[j]:
+				return false
+		return true, 4000)
+	for j in 3:
+		check((g.stages[j]["sprite"] as Sprite2D).current_frame() != before[j], "version %s plays" % g.stages[j]["anim"])
+	await _shot(app, "gallery_phone_request")
+	await _tap_button(app, _center(g.pick_buttons[1]))
+	await _frames(1)
+	check_eq(g.stats()["picked"], "B", "a tap picks B")
+	check_eq(g.anim_title.text, "Tell Claude: Tail-up hello B", "says what to tell Claude")
+	check_eq(g.pick_buttons.map(func(b: Button) -> String: return b.text), ["Pick A", "Picked B", "Pick C"], "the button says so")
+	await _shot(app, "gallery_phone_request_picked")
+	await _tap_button(app, _center(g.pick_buttons[2]))
+	check_eq(g.stats()["picked"], "C", "a pick can be changed")
+	await _tap_button(app, _center(g.next_button))
+	await _frames(2)
+	check_eq([g.stats()["request"], g.stats()["picked"]], ["wick_hello", ""], "Next: the other request, not picked")
+	check_eq(g.pick_buttons.size(), 3, "its own Pick buttons")
+	await _shot(app, "gallery_phone_request_wick")
+	await _tap_button(app, _center(g.next_button))
+	await _frames(2)
+	check_eq([g.stats()["request"], g.pick_buttons.size()], ["", 0], "then the built animations, nothing to pick")
+	_check_stages(app, g, "phone built after requests")
+	g.show_page(0)
+	await _frames(1)
+	check_eq(g.anim_title.text, "Tell Claude: Tail-up hello C", "the pick is still there")
+	# The live file arrives while looking: Fern's is done, Wick's stays.
+	g.show_page(1)
+	var d: Dictionary = JSON.parse_string(_two_requests())
+	d["requests"] = [d["requests"][1]]
+	g.take_live_requests(JSON.stringify(d))
+	await _frames(1)
+	check_eq([g.pages, g.page, g.stats()["request"]], [built + 1, 0, "wick_hello"], "still on Wick's request")
+	g.take_live_requests("404: Not Found")
+	check_eq(g.pages, built + 1, "an error page changes nothing")
+	# The browser's answer goes to the gallery that's open, or nowhere.
+	GalleryView._open = weakref(g)
+	GalleryView._live_arrived(["{\"requests\": []}"])
+	await _frames(1)
+	check_eq(g.pages, built, "the live list is empty: only the built ones")
+	_close(app)
+	GalleryView._live_arrived([_two_requests()])
+	check_eq(AnimRequests.open_requests().size(), 0, "too late: the gallery has closed")
+	check(GalleryView.live_fetch_js(AnimRequests.live_url()).begins_with("fetch(\"https://raw.githubusercontent.com/"), "the browser fetches the live file")
+
+
+func test_small_phone_requests_fit() -> void:
+	AnimRequests.use_live(_two_requests())
+	var app: Control = await _gallery(SMALL_PHONE)
+	var g: Control = app.gallery
+	g.show_tab("anims")
+	await _frames(1)
+	_check_stages(app, g, "small phone request")
+	_check_picks(app, g, "small phone request")
+	await _shot(app, "gallery_small_phone_request")
+	_close(app)
+
+
+## A thumb-sized Pick button under each version, in the safe area, clear of
+## the footer.
+func _check_picks(app: Control, g: Control, what: String) -> void:
+	check_eq(g.pick_buttons.size(), g.stages.size(), "%s: a Pick button per version" % what)
+	for i in g.pick_buttons.size():
+		var b: Button = g.pick_buttons[i]
+		var r := b.get_global_rect()
+		var stage: Rect2 = (g.stages[i]["panel"] as Panel).get_global_rect()
+		check(r.size.y >= 48.0 and r.size.x >= 48.0, "%s: %s thumb-sized" % [what, b.name])
+		check(app.metrics.safe_rect.grow(0.5).encloses(r), "%s: %s in the safe area" % [what, b.name])
+		check(r.position.y >= stage.end.y and absf(r.get_center().x - stage.get_center().x) < 2.0, "%s: %s under its version" % [what, b.name])
+		for o: Control in [g.slow_button, g.prev_button, g.next_button]:
+			check(not o.visible or not r.intersects(o.get_global_rect()), "%s: %s clear of %s" % [what, b.name, o.name])
+		var cap: Label = g.stages[i]["caption"]
+		check(cap.get_line_count() <= 3, "%s: the note fits over the cat" % what)
 
 
 func test_pages_when_tiles_dont_fit() -> void:
