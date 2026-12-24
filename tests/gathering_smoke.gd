@@ -122,10 +122,13 @@ func test_call_set_out_and_walk_by_keyboard() -> void:
 	check(g.world.is_night, "night out here too")
 	check_eq(g.goal_label.text, _text("story.goal_trip"), "Head to the Gathering.")
 	check(g.world_view.way_arrow.visible and g.world.way_mark.x > 880.0, "the arrow by the far exit")
-	# The first bubbles in the Hunting Grounds.
+	# Wick's line from camp carries on out here (the tribe walks on with
+	# her), then the first bubbles in the Hunting Grounds.
+	await _until(func() -> bool: return g.bubbles.visible, 3000)
+	check_eq(g.bubbles.speaker, "wick", "Wick's camp line goes on after the fade")
 	Input.action_press("move_right")
-	await _until(func() -> bool: return g.bubbles.visible, 8000)
-	check_eq(g.bubbles.speaker, "sorrel", "Sorrel first")
+	await _until(func() -> bool: return g.bubbles.visible and g.bubbles.speaker == "sorrel", 12000)
+	check_eq(g.bubbles.speaker, "sorrel", "then Sorrel first of the Hunting Grounds' lines")
 	Input.action_release("move_right")
 	await _frames(2)
 	_check_over(g, "sorrel")

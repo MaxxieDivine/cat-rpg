@@ -31,6 +31,12 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1 libgl1-mesa-dri
       - name: Run tests with a renderer (pixel checks, screenshots)
         run: xvfb-run -a tools/run_tests.sh godot -- --shots="$PWD/shots"
+      - name: Playtest (report only, see docs/systems/playtester.md)
+        if: always()
+        continue-on-error: true
+        run: |
+          xvfb-run -a tools/playtest.sh godot -- --out="$PWD/shots/playtest"
+          if [ -f shots/playtest/report.md ]; then cat shots/playtest/report.md >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

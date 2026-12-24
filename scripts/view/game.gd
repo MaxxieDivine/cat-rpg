@@ -206,6 +206,10 @@ var checklist: Control
 ## that shows them (speech_bubbles.gd).
 var chatter = Chatter.new()
 var bubbles: Control
+## A stop talk Fern reached while the tribe was still chatting: it starts
+## when the chat ends (same area).
+var _pending_talk: Dictionary = {}
+var _held_lines: Array = []
 ## Where Fern stood when a fade "in place" started (a den made whole).
 var _hold_pos := Vector2.INF
 var _message_t := 0.0
@@ -652,7 +656,9 @@ func load_area(id: String, spawn_name: String) -> bool:
 	if world_view != null:
 		viewport.remove_child(world_view)
 		world_view.queue_free()
-	_stop_chatter()
+	_carry_chatter(w)
+	_pending_talk = {}
+	_held_lines = []
 	world = w
 	world_view = WorldView.new()
 	world_view.name = "WorldView"
@@ -1876,6 +1882,17 @@ func _place_overlays() -> void:
 func _check_talks() -> void:
 	if world.talks.is_empty() or in_cutscene() or is_talking() or world.is_talking() or travel.busy():
 		return
+	if not _pending_talk.is_empty():
+		if not chatter.is_running():
+			var talk := _pending_talk
+			_pending_talk = {}
+			Story.story.mark_talk(world.id, talk["id"])
+			play_cutscene(str(talk["cutscene"]))
+			if not _held_lines.is_empty():
+				# Shown once the stop talk is over (bubbles wait under it).
+				_chatter_events(chatter.start(_held_lines))
+				_held_lines = []
+		return
 	var done: Array = []
 	for t: Dictionary in world.talks:
 		if Story.story.talk_done(world.id, t["id"]):
@@ -1883,18 +1900,28 @@ func _check_talks() -> void:
 	var talk: Dictionary = world.talk_at_player(done)
 	if talk.is_empty():
 		return
-	Story.story.mark_talk(world.id, talk["id"])
 	if talk["cutscene"] != "":
-		_stop_chatter()
+		if chatter.is_running():
+			# The line being said finishes first; the rest waits for after.
+			_pending_talk = talk
+			_held_lines = chatter.lines.slice(1)
+			chatter.lines = chatter.lines.slice(0, 1)
+			return
+		Story.story.mark_talk(world.id, talk["id"])
 		play_cutscene(talk["cutscene"])
 		return
+	Story.story.mark_talk(world.id, talk["id"])
 	var lines: Array = []
 	for l: Dictionary in talk["lines"]:
 		var who := str(l.get("speaker", ""))
 		# Only cats that are here say their line.
 		if who == world_view.PLAYER_ID or not world.npc_by_id(who).is_empty():
 			lines.append({"speaker": who, "text": GameState.format_text(str(l.get("text", "")))})
-	if not lines.is_empty():
+	if lines.is_empty():
+		return
+	if chatter.is_running():
+		chatter.lines.append_array(lines)  # after what is being said now
+	else:
 		_chatter_events(chatter.start(lines))
 
 
@@ -1918,6 +1945,27 @@ func _chatter_events(events: Array[Dictionary]) -> void:
 				bubbles.show_line(str(ev["speaker"]), str(ev["text"]), float(ev["s"]))
 			"bubble_end", "end":
 				bubbles.hide_line()
+
+
+## On the Gathering trip the tribe walks on with Fern, so what they are
+## saying carries into the next area (the bubble waits out the fade); lines
+## of cats who aren't there are dropped. Otherwise a new area stops it.
+func _carry_chatter(w) -> void:
+	if not chatter.is_running():
+		_stop_chatter()
+		return
+	if not Story.gathering_on() or w.is_indoors():
+		_stop_chatter()
+		return
+	var here := func(l: Dictionary) -> bool:
+		var who := str(l.get("speaker", ""))
+		return who == WorldView.PLAYER_ID or not w.npc_by_id(who).is_empty()
+	if chatter.lines.all(here):
+		return
+	var kept: Array = chatter.lines.filter(here)
+	_stop_chatter()
+	if not kept.is_empty():
+		_chatter_events(chatter.start(kept))
 
 
 func _stop_chatter() -> void:
