@@ -3,7 +3,7 @@
 	"live_url": "https://raw.githubusercontent.com/MaxxieDivine/cat-rpg/anim-requests/data/anim_requests.json",
 	"requests": [
 		{"id": "fern_tail_hello", "cat": "fern", "anim": "tail_hello", "label": "Tail-up hello", "idea": "Fern greets a tribemate she likes", "versions": [
-			{"key": "A", "note": "Tail straight up, a quiver and a nod", "fps": 10, "steps": [
+			{"key": "A", "note": "Proud: tail straight up, a quiver and a nod", "fps": 10, "steps": [
 				{"ticks": 4}, {"tail": "level"}, {"tail": "up_back"}, {"tail": "up", "ticks": 3}, {"tail": "up_front", "head": [1, 1]},
 				{"tail": "up", "head": [1, 2], "ticks": 2}, {"tail": "up_back", "head": [1, 1]}, {"tail": "up", "ticks": 2}, {"tail": "up_front"},
 				{"tail": "up", "ticks": 2}, {"tail": "up_back"}, {"tail": "up", "ticks": 3}, {"tail": "up_back"}, {"tail": "level"}, {"ticks": 3}]},
