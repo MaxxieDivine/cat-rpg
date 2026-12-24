@@ -233,7 +233,7 @@ func _tick() -> void:
 		if _shot_t >= float(cfg.get("shot_every_s", 5.0)):
 			_shot_t = 0.0
 			_shoot("walk")
-	while not obs.shots_wanted.is_empty():
+	if _shot_pending == "" and not obs.shots_wanted.is_empty():
 		_shoot(obs.shots_wanted.pop_front())
 	await _take_pending_shot(false, dt)
 

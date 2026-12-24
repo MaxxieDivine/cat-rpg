@@ -12,6 +12,6 @@
 		{"do": "go", "to": {"pos": [300, 220]}, "say": "walk into the Hunting Grounds"},
 		{"do": "turn_back", "s": 2},
 		{"do": "go", "to": {"arrow": true}, "until_area": "hunting_grounds_2", "max_s": 150, "say": "follow the arrow to Hunting Grounds 2"},
-		{"do": "idle", "s": 5, "say": "stand still on arrival"}
+		{"do": "idle", "s": 15, "say": "stand still on arrival while the tribe finishes talking"}
 	]
 }

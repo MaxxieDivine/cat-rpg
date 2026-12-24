@@ -81,9 +81,11 @@ func sample(dt: float) -> void:
 	# Area changes and the fade between.
 	var fading: bool = g.travel.busy()
 	if fading and _fade.is_empty():
-		_fade = {"from": area, "t": t, "followers": w.followers().size(), "missed": _open_talks(), "walking": _walking_npcs()}
-		_unshown("Fern left %s" % area.replace("_", " "))
-		_end_bubble("Fern left %s" % area.replace("_", " "))
+		_fade = {"from": area, "t": t, "followers": w.followers().size(), "missed": _open_talks(), "walking": _walking_npcs(), "pending": _pending}
+		# A line may carry on after the fade (the game decides): the bubble
+		# record stays open and is judged when the fade is over.
+		if not _bubble.is_empty():
+			_bubble["left"] = area
 	if str(w.id) != area:
 		area = str(w.id)
 		if not areas_seen.has(area):
@@ -93,6 +95,14 @@ func sample(dt: float) -> void:
 		var tr := {"from": _fade["from"], "to": area, "t": snappedf(_fade["t"], 0.1), "fade_s": snappedf(t - _fade["t"], 0.1), "followers_before": _fade["followers"], "followers_after": w.followers().size()}
 		transitions.append(tr)
 		note("area", "%s -> %s (fade %.1f s)" % [tr["from"], area, tr["fade_s"]])
+		var gone := "Fern left %s" % str(tr["from"]).replace("_", " ")
+		var b = g.get("bubbles")
+		var still: bool = b != null and b.showing() and not _bubble.is_empty() and _bubble["text"] == b.text()
+		if not _bubble.is_empty() and not still:
+			_end_bubble(gone)
+		elif _bubble.is_empty() and int(_fade["pending"]) > 0 and not (b != null and g.chatter.is_running()):
+			_pending = int(_fade["pending"])
+			_unshown(gone)
 		if tr["from"] != area:
 			for id in _fade["missed"]:
 				talks_missed.append({"area": tr["from"], "id": id})
@@ -236,6 +246,8 @@ func _end_bubble(why: String) -> void:
 	_pending = 0
 	if _bubble["shown_s"] + 0.15 < meant:
 		_bubble["cut"] = true
+		if why == "" and _bubble.has("left"):
+			why = "Fern left %s" % str(_bubble["left"]).replace("_", " ")
 		_bubble["why"] = why if why != "" else "it ended early"
 	else:
 		_bubble["unheard"] = 0
