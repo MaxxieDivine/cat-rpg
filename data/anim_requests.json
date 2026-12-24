@@ -1,0 +1,46 @@
+{
+	"_note": "Animations Max asked for, each in three versions to compare and pick from in Scene select > Gallery > Animations (scripts/core/anim_requests.gd; steps are explained in scripts/core/anim_recipe.gd). On the web the gallery also reads this same file from live_url, a branch of this repo, so a new request shows up without a merge. When one is picked it becomes data/anim_recipes/<cat>_<anim>.json and a cats.json anim; a request whose anim the cat already has is not shown.",
+	"live_url": "https://raw.githubusercontent.com/MaxxieDivine/cat-rpg/anim-requests/data/anim_requests.json",
+	"requests": [
+		{"id": "fern_tail_hello", "cat": "fern", "anim": "tail_hello", "label": "Tail-up hello", "idea": "Fern greets a tribemate she likes", "versions": [
+			{"key": "A", "note": "Tail straight up, a quiver and a nod", "fps": 10, "steps": [
+				{"ticks": 4}, {"tail": "level"}, {"tail": "up_back"}, {"tail": "up", "ticks": 3}, {"tail": "up_front", "head": [1, 1]},
+				{"tail": "up", "head": [1, 2], "ticks": 2}, {"tail": "up_back", "head": [1, 1]}, {"tail": "up", "ticks": 2}, {"tail": "up_front"},
+				{"tail": "up", "ticks": 2}, {"tail": "up_back"}, {"tail": "up", "ticks": 3}, {"tail": "up_back"}, {"tail": "level"}, {"ticks": 3}]},
+			{"key": "B", "note": "Calm: the tail curls into a hook, then a slow blink", "fps": 8, "steps": [
+				{"ticks": 3}, {"tail": "level"}, {"tail": "up_back", "ticks": 2}, {"tail": "up", "ticks": 2}, {"tail": "hook", "ticks": 4},
+				{"tail": "hook", "head": [0, 1], "eyes": "shut", "ticks": 7}, {"tail": "hook", "head": [0, 1], "ticks": 2},
+				{"tail": "hook", "ticks": 4}, {"tail": "up", "ticks": 2}, {"tail": "up_back"}, {"tail": "level"}, {"ticks": 3}]},
+			{"key": "C", "note": "Excited: little hops with the tail swishing", "fps": 12, "steps": [
+				{"ticks": 4}, {"tail": "up_back", "head": [0, 1], "ticks": 2}, {"tail": "up", "shift": [0, -1], "air": true},
+				{"tail": "up_front", "shift": [0, -2], "air": true, "ticks": 2}, {"tail": "up", "shift": [0, -1], "air": true},
+				{"tail": "up_back", "head": [1, 2], "ticks": 2}, {"tail": "up", "shift": [0, -1], "air": true},
+				{"tail": "up_front", "shift": [0, -2], "air": true, "ticks": 2}, {"tail": "up", "shift": [0, -1], "air": true},
+				{"tail": "up_back", "head": [1, 2], "ticks": 2}, {"tail": "up", "ticks": 2}, {"tail": "up_front", "ticks": 2},
+				{"tail": "up", "ticks": 2}, {"tail": "up_back", "ticks": 2}, {"tail": "up", "ticks": 2}, {"tail": "level"}, {"ticks": 4}]}
+		]},
+		{"id": "fern_bat_leaf", "cat": "fern", "anim": "bat_leaf", "label": "Bat at a leaf", "idea": "A leaf lands in front of Fern and she can't leave it alone", "versions": [
+			{"key": "A", "note": "Two playful swats", "fps": 10, "steps": [
+				{"ticks": 3}, {"head": [1, 1], "tail": "level"}, {"head": [1, 2], "tail": "level", "ticks": 3},
+				{"head": [1, 2], "paw": [2, -2], "tail": "up_back"}, {"head": [1, 2], "paw": [4, -3], "tail": "up_back", "ticks": 2},
+				{"head": [2, 3], "paw": [4, 0], "tail": "level"}, {"head": [2, 3], "paw": [2, 0], "tail": "level"},
+				{"head": [1, 2], "tail": "level", "ticks": 3}, {"head": [1, 2], "paw": [2, -2], "tail": "up_back"},
+				{"head": [1, 2], "paw": [4, -3], "tail": "up_back", "ticks": 2}, {"head": [2, 3], "paw": [4, 0], "tail": "level"},
+				{"head": [1, 2], "paw": [1, 0], "tail": "level"}, {"head": [1, 1]}, {"ticks": 4}]},
+			{"key": "B", "note": "Sneaky: a long low stare, then one quick swat", "fps": 10, "steps": [
+				{"ticks": 3}, {"head": [1, 2], "tail": "low"}, {"head": [2, 4], "drop": 1, "tail": "low", "ticks": 4},
+				{"head": [2, 4], "drop": 1, "tail": "level", "ticks": 2}, {"head": [2, 4], "drop": 1, "tail": "low", "ticks": 3},
+				{"head": [2, 4], "drop": 1, "tail": "level", "ticks": 2}, {"head": [2, 4], "drop": 1, "tail": "low", "ticks": 3},
+				{"head": [1, 2], "paw": [4, -3], "tail": "up_back"}, {"head": [2, 3], "paw": [4, 0], "tail": "up", "ticks": 2},
+				{"head": [2, 4], "paw": [4, 0], "tail": "up", "ticks": 5}, {"head": [1, 2], "paw": [1, 0], "tail": "up_back"},
+				{"head": [0, 1], "tail": "level"}, {"ticks": 4}]},
+			{"key": "C", "note": "Pounces on it with both paws, then a proud look", "fps": 10, "steps": [
+				{"ticks": 3}, {"from": "stretch", "frame": 1, "ticks": 2}, {"from": "stretch", "frame": 2, "ticks": 3},
+				{"from": "run", "frame": 0, "shift": [2, -2], "air": true}, {"from": "run", "frame": 2, "shift": [2, -3], "air": true},
+				{"from": "run", "frame": 4, "shift": [2, -1], "air": true}, {"from": "stretch", "frame": 6, "shift": [2, 0], "ticks": 3},
+				{"from": "stretch", "frame": 6, "shift": [2, -1], "air": true}, {"from": "stretch", "frame": 6, "shift": [2, 0], "ticks": 3},
+				{"from": "stretch", "frame": 12, "shift": [2, 0]}, {"tail": "up", "ticks": 2}, {"tail": "up", "head": [0, -1], "ticks": 5},
+				{"tail": "up_back"}, {"tail": "level"}, {"ticks": 3}]}
+		]}
+	]
+}

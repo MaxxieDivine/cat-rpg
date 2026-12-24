@@ -16,6 +16,11 @@ extends Control
 ##   all playing at game speed (walk and run at the player's speeds), with
 ##   the frame showing under each; Slow plays them at a quarter speed;
 ##   Previous / Next flip through them.
+##   Before those come the animation requests (scripts/core/anim_requests.gd),
+##   one page each: versions A, B, C side by side with a Pick button under
+##   each; picking one copies the words to send Claude and shows them. On the
+##   web the list is read again from the live file, so a new request shows up
+##   without a new build.
 ## New areas, cats and animations show up by themselves: the lists come from
 ## areas.json, speakers.json and cats.json.
 ## Area pictures are drawn once per run, one per frame or two, by a real
@@ -31,6 +36,7 @@ signal back_requested
 signal visit_requested(area_id: String)
 
 const GalleryData := preload("res://scripts/core/gallery.gd")
+const AnimRequests := preload("res://scripts/core/anim_requests.gd")
 const Areas := preload("res://scripts/core/areas.gd")
 const World := preload("res://scripts/core/world.gd")
 const WorldView := preload("res://scripts/view/world_view.gd")
@@ -61,12 +67,18 @@ const STAGE_ART_W := 40.0
 ## The caption strip at the top of a stage and the frame line at its foot.
 const CAPTION_H := 22.0
 const COUNTER_H := 20.0
+## The picked version's outline and button.
+const PICK_COLOUR := Color("#8fe07a")
 
 ## Area id -> the picture drawn of it (kept for the whole run).
 static var thumbs: Dictionary = {}
 ## Where the gallery was last left, so coming back from a visit lands there.
 static var last_tab := "areas"
 static var last_page := {"areas": 0, "cats": 0, "anims": 0}
+## The gallery waiting for the live requests file, and the browser's way in
+## (JavaScriptBridge callbacks must be kept).
+static var _open: WeakRef
+static var _live_callback: JavaScriptObject
 
 var metrics
 var tuning: Dictionary
@@ -114,6 +126,8 @@ var anim_title: Label
 var slow_button: Button
 var slow := false
 var stages: Array[Dictionary] = []
+## A Pick button per version on a request's page (empty on other pages).
+var pick_buttons: Array[Button] = []
 var voice: Node
 ## For tests: how many area pictures were drawn this run.
 var thumbs_drawn := 0
@@ -146,7 +160,7 @@ func _ready() -> void:
 	data = GalleryData.new(_areas_core)
 	area_list = data.areas()
 	cat_list = data.cats()
-	anim_list = data.new_anims()
+	_load_anims()
 
 	var dim := ColorRect.new()
 	dim.name = "Backdrop"
@@ -180,6 +194,65 @@ func _ready() -> void:
 			_thumb_queue.append(a["id"])
 	tab = last_tab if last_tab in TABS else "areas"
 	page = int(last_page.get(tab, 0))
+	_refresh()
+	_read_live_requests()
+
+
+## The Animations tab's pages: open requests first, then the animations
+## already built.
+func _load_anims() -> void:
+	anim_list.clear()
+	for r in AnimRequests.open_requests():
+		anim_list.append({"id": "request." + str(r["id"]), "cat": r["cat"], "anim": r["anim"], "name": _speaker_name(str(r["cat"])), "sources": [], "request": r})
+	anim_list.append_array(data.new_anims())
+
+
+func _speaker_name(cat: String) -> String:
+	for c in cat_list:
+		if str(c["id"]) == cat:
+			return str(c["name"])
+	return cat.capitalize()
+
+
+## Asks for the live requests file. Only the web build does: it's the one
+## that can be older than the newest request. No answer, no change. The
+## browser fetches it (Godot's HTTPRequest can cut a gzipped answer short on
+## the web, where it only knows the packed length).
+func _read_live_requests() -> void:
+	var url := AnimRequests.live_url()
+	if not OS.has_feature("web") or url == "":
+		return
+	_open = weakref(self)
+	if _live_callback == null:
+		_live_callback = JavaScriptBridge.create_callback(_live_arrived)
+		JavaScriptBridge.get_interface("window").catRpgLiveRequests = _live_callback
+	JavaScriptBridge.eval(live_fetch_js(url), true)
+
+
+static func live_fetch_js(url: String) -> String:
+	return "fetch(%s, {cache: 'no-cache'}).then((r) => r.ok ? r.text() : '').then((t) => window.catRpgLiveRequests(t)).catch(() => {});" % JSON.stringify(url)
+
+
+## The browser's answer; the gallery may have closed (or opened again) since.
+static func _live_arrived(args: Array) -> void:
+	var g: Object = _open.get_ref() if _open != null else null
+	if g != null and not args.is_empty():
+		g.take_live_requests(str(args[0]))
+
+
+## The live requests file has arrived: shows its list, staying on the page
+## being looked at if it's still there.
+func take_live_requests(text: String) -> void:
+	if not AnimRequests.use_live(text):
+		return
+	var old := current_anim()
+	_load_anims()
+	if tab != "anims":
+		return
+	for i in anim_list.size():
+		if not old.is_empty() and anim_list[i]["id"] == old["id"]:
+			page = i
+	_remember()
 	_refresh()
 
 
@@ -591,13 +664,28 @@ func _show_anim() -> void:
 		anim_page.remove_child(st["panel"])
 		(st["panel"] as Node).queue_free()
 	stages.clear()
+	for b in pick_buttons:
+		anim_page.remove_child(b)
+		b.queue_free()
+	pick_buttons.clear()
 	var a := current_anim()
 	if a.is_empty():
 		anim_title.text = ""
 		return
+	anim_title.add_theme_color_override("font_color", _paper())
 	anim_title.text = "%s: %s" % [GameState.format_text(str(a["name"])), _anim_label(str(a["anim"]))]
-	var names: Array[String] = [str(a["anim"])]
-	names.append_array(a["sources"])
+	var request: Dictionary = a.get("request", {})
+	var versions := {}
+	var names: Array[String] = []
+	if request.is_empty():
+		names.append(str(a["anim"]))
+		names.append_array(a["sources"])
+	else:
+		for v: Dictionary in request["versions"]:
+			var sp := AnimRequests.anim_spec(request, v)
+			if not sp.is_empty():
+				versions[str(v["key"])] = {"spec": sp, "note": str(v.get("note", ""))}
+				names.append(str(v["key"]))
 	var grass = palette.get("grass", "#67a752")
 	var player: Dictionary = tuning.get("player", {})
 	for i in names.size():
@@ -609,7 +697,7 @@ func _show_anim() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(str(grass[0] if grass is Array else grass))
 		sb.set_corner_radius_all(6)
-		if i == 0:
+		if i == 0 and request.is_empty():
 			sb.border_color = _paper()
 			sb.set_border_width_all(2)
 		panel.add_theme_stylebox_override("panel", sb)
@@ -619,7 +707,18 @@ func _show_anim() -> void:
 		spr.setup(str(a["cat"]))
 		panel.add_child(spr)
 		var caption := _stage_label("Caption", 15)
-		caption.text = GameStrings.text("gallery.anim_new" if i == 0 else "gallery.anim_from", {"name": _anim_label(n)})
+		if versions.has(n):
+			spr.anims[n] = versions[n]["spec"]
+			caption.text = "%s: %s" % [n, versions[n]["note"]]
+			caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			caption.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+			var b := _button("Pick_" + n, "")
+			remove_child(b)
+			anim_page.add_child(b)
+			b.pressed.connect(func() -> void: pick_version(n))
+			pick_buttons.append(b)
+		else:
+			caption.text = GameStrings.text("gallery.anim_new" if i == 0 else "gallery.anim_from", {"name": _anim_label(n)})
 		panel.add_child(caption)
 		var counter := _stage_label("Counter", 12)
 		panel.add_child(counter)
@@ -629,6 +728,42 @@ func _show_anim() -> void:
 		spr.play(n, true)
 		stages.append({"anim": n, "panel": panel, "sprite": spr, "caption": caption, "counter": counter, "speed": speed, "dist": 0.0, "replay": -1.0, "shown": -1})
 		_update_counter(stages[-1])
+	if not request.is_empty():
+		_show_pick()
+
+
+## A tap on a version's Pick button: remembers it on this device, copies the
+## words for Claude and shows them.
+func pick_version(key: String) -> void:
+	var request: Dictionary = current_anim().get("request", {})
+	if request.is_empty():
+		return
+	AnimRequests.pick(str(request["id"]), key)
+	DisplayServer.clipboard_set(AnimRequests.pick_text(request, key))
+	_show_pick()
+
+
+## The request page's title, outlines and buttons for the version picked on
+## this device (none yet: "pick one").
+func _show_pick() -> void:
+	var a := current_anim()
+	var request: Dictionary = a["request"]
+	var key := AnimRequests.picked(str(request["id"]))
+	var known := stages.any(func(st: Dictionary) -> bool: return st["anim"] == key)
+	if known:
+		anim_title.text = GameStrings.text("gallery.request_picked", {"words": AnimRequests.pick_text(request, key)})
+	else:
+		anim_title.text = GameStrings.text("gallery.request_title", {"cat": GameState.format_text(str(a["name"])), "name": request["label"]})
+	anim_title.add_theme_color_override("font_color", PICK_COLOUR if known else _paper())
+	for i in pick_buttons.size():
+		var st := stages[i]
+		var on: bool = st["anim"] == key
+		pick_buttons[i].text = GameStrings.text("gallery.picked" if on else "gallery.pick", {"key": st["anim"]})
+		for c in ["font_color", "font_hover_color", "font_focus_color"]:
+			pick_buttons[i].add_theme_color_override(c, PICK_COLOUR if on else _paper())
+		var sb: StyleBoxFlat = (st["panel"] as Panel).get_theme_stylebox("panel")
+		sb.border_color = PICK_COLOUR
+		sb.set_border_width_all(3 if on else 0)
 
 
 func _stage_label(n: String, size: int) -> Label:
@@ -697,6 +832,9 @@ func _place_anim_page(m) -> void:
 	anim_title.size = Vector2(w, 30)
 	var stop := top + 30.0 + GAP
 	var h := by - GAP - stop
+	if not pick_buttons.is_empty():
+		# The Pick buttons go under the stages, above the footer.
+		h -= tall + GAP
 	var n := maxi(1, stages.size())
 	var stw := floorf((w - GAP * (n - 1)) / n)
 	var ppu: float = m.px_per_unit.y
@@ -709,7 +847,7 @@ func _place_anim_page(m) -> void:
 		panel.size = Vector2(stw, h)
 		var cap: Label = st["caption"]
 		cap.position = Vector2(4, 2)
-		cap.size = Vector2(stw - 8.0, CAPTION_H)
+		cap.size = Vector2(stw - 8.0, CAPTION_H if pick_buttons.is_empty() else h * 0.4)
 		var cnt: Label = st["counter"]
 		cnt.position = Vector2(4, h - COUNTER_H - 2.0)
 		cnt.size = Vector2(stw - 8.0, COUNTER_H)
@@ -718,6 +856,9 @@ func _place_anim_page(m) -> void:
 		# Feet a little above the frame line, the cat centred.
 		var feet := panel.position + Vector2(stw / 2.0, h - COUNTER_H - 6.0)
 		spr.position = m.snap(feet) - panel.position
+		if i < pick_buttons.size():
+			pick_buttons[i].size = Vector2(stw, tall)
+			pick_buttons[i].position = m.snap(Vector2(left + i * (stw + GAP), stop + h + GAP))
 
 
 # --- Layout --------------------------------------------------------------
@@ -1037,5 +1178,7 @@ func stats() -> Dictionary:
 		"anim": str(current_anim().get("id", "")),
 		"stages": stages.map(func(st: Dictionary) -> String: return str(st["anim"])),
 		"slow": slow,
+		"request": str(current_anim().get("request", {}).get("id", "")),
+		"picked": AnimRequests.picked(str(current_anim().get("request", {}).get("id", ""))),
 		"thumbs": thumbs.keys(),
 	}
