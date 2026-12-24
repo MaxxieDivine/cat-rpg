@@ -344,6 +344,48 @@ func way_mark(area_id: String) -> Vector2:
 	return story.way_mark(GameState.state) if area_id == story.rogue_area() else Vector2.INF
 
 
+## The Gathering trip (2.17): see scripts/core/story.gd.
+func gathering() -> Dictionary:
+	return story.gathering()
+
+
+func gathering_due() -> bool:
+	return story.gathering_due(GameState.state)
+
+
+func gathering_on() -> bool:
+	return story.gathering_on(GameState.state)
+
+
+func tribe_waiting() -> bool:
+	return story.tribe_waiting(GameState.state)
+
+
+func on_trip() -> bool:
+	return story.on_trip(GameState.state)
+
+
+func leave_camp() -> bool:
+	var started: bool = story.leave_camp(GameState.state)
+	if started:
+		GameState.changed.emit()
+		changed.emit()
+	return started
+
+
+## The cats going to the Gathering, minus any the story keeps away.
+func trip_tribe() -> Array[String]:
+	var gone: Array = []
+	for id in story.gathering().get("tribe", []):
+		if absent(str(id)):
+			gone.append(str(id))
+	return story.trip_tribe(gone)
+
+
+func trip_arrow(area_id: String, exits: Array) -> Vector2:
+	return story.trip_arrow(GameState.state, area_id, exits)
+
+
 ## The story part of a save (GameState.save_data() holds the flags).
 func save_data() -> Dictionary:
 	return story.save_data()

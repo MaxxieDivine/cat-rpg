@@ -96,6 +96,15 @@ extends Control
 ## sets up a story point from data/scene_select.json. The gallery's area
 ## tiles (gallery.gd) use visit_area(): a new game in that area, no flags.
 ##
+## The Gathering trip (2.17, data/story.json "gathering"): once the camp
+## is rebuilt Larch's call plays (_check_story_scene()), night falls where
+## Fern stands and the whole tribe walks to the camp entrance
+## (_gathering_into()); leaving through it starts the trip, and the tribe
+## follows her into every outdoor area. Walk-and-talk spots (layout
+## "talks", _check_talks()) play once each: speech bubbles over the cats
+## while she keeps walking (scripts/core/chatter.gd, speech_bubbles.gd), or
+## a stop talk (a cutscene). An arrow bobs by the next exit.
+##
 ## Time of day (scripts/core/day_cycle.gd): after the last of the three
 ## conversations, afternoon turns to dusk and night; the world view, the
 ## music and the ambience follow it. Sound (sound.gd) is created here, after
@@ -122,6 +131,8 @@ const Cutscene := preload("res://scripts/core/cutscene.gd")
 const Meal := preload("res://scripts/core/meal.gd")
 const Checklist := preload("res://scripts/view/checklist.gd")
 const ScenePresets := preload("res://scripts/core/scene_presets.gd")
+const Chatter := preload("res://scripts/core/chatter.gd")
+const SpeechBubbles := preload("res://scripts/view/speech_bubbles.gd")
 
 ## The Name Editor opened or closed (app.gd hides the corner buttons under it).
 signal naming_changed(open: bool)
@@ -191,6 +202,10 @@ var _shove_target := ""
 var _waking_den := ""
 ## The rebuild checklist (Part D), top right under the corner buttons.
 var checklist: Control
+## Walk-and-talk lines playing (scripts/core/chatter.gd) and the bubble
+## that shows them (speech_bubbles.gd).
+var chatter = Chatter.new()
+var bubbles: Control
 ## Where Fern stood when a fade "in place" started (a den made whole).
 var _hold_pos := Vector2.INF
 var _message_t := 0.0
@@ -283,6 +298,11 @@ func _ready() -> void:
 	checklist.setup(goal_label, int(tuning.get("needs_hud", {}).get("checklist_font", 15)))
 	checklist.visible = false
 	add_child(checklist)
+	chatter.configure(tuning.get("chatter", {}))
+	bubbles = SpeechBubbles.new()
+	bubbles.name = "SpeechBubbles"
+	add_child(bubbles)
+	bubbles.configure(tuning.get("chatter", {}), JsonData.load_dict("res://data/palette.json").get("ui", {}), JsonData.load_dict("res://data/speakers.json"))
 
 	touch = TouchControls.new()
 	touch.name = "TouchControls"
@@ -389,6 +409,7 @@ func _start_at(p: Dictionary) -> bool:
 	_speaker = ""
 	_talk_npc = ""
 	_message_t = 0.0
+	_stop_chatter()
 	if dialogue.is_open:
 		dialogue.close()
 	var area := str(p["area"])
@@ -455,16 +476,67 @@ func _patrol_into(w) -> void:
 		return
 	if w.is_indoors():
 		return
-	for i in mates.size():
-		var id: String = mates[i]
+	_follow_into(w, mates)
+
+
+## Cats `ids` follow Fern in area `w`, lined up behind her (nearest first):
+## cats this area doesn't have join as visitors.
+func _follow_into(w, ids: Array) -> void:
+	for i in ids.size():
+		var id: String = ids[i]
 		if w.npc_by_id(id).is_empty():
 			w.add_follower(id, {"footprint": Vector2(16, 5)})
 		else:
-			w.follow(mates.slice(0, i + 1))
+			w.follow(ids.slice(0, i + 1))
 			var npc: Dictionary = w.npc_by_id(id)
 			npc["pos"] = w._behind(i + 1)
 			npc["rect"] = w.footprint_rect(npc["pos"], npc["footprint"])
-	w.follow(mates)
+			# Off the rock, up from a nap: a walking cat stands.
+			npc["perch"] = 0.0
+			if npc["behavior"] == "lie":
+				npc["behavior"] = "stand"
+	w.follow(ids)
+
+
+## The Gathering trip in a freshly loaded area: the tribe walking to (or
+## waiting at) the camp entrance once Larch has called them; on the way,
+## following Fern in every outdoor area.
+func _gathering_into(w) -> void:
+	if not Story.gathering_on():
+		return
+	var cfg: Dictionary = Story.gathering()
+	var tribe: Array[String] = Story.trip_tribe()
+	if Story.tribe_waiting():
+		if w.id != str(Patrols.config().get("camp", "camp")):
+			return
+		for i in tribe.size():
+			var id := tribe[i]
+			var at := meet_point(w, i)
+			if Story.story.tribe_sent:
+				_add_tribe_cat(w, id, at)
+				w.npc_by_id(id)["facing"] = -1
+				continue
+			var npc: Dictionary = w.npc_by_id(id)
+			_add_tribe_cat(w, id, npc["pos"] if not npc.is_empty() else _layout_pos(w.id, id))
+			w.send_npc(id, at, false, float(cfg.get("walk_speed", 45)))
+		Story.story.tribe_sent = true
+		return
+	if w.is_indoors():
+		return
+	w.follow_gap = float(cfg.get("follow_gap", w.follow_gap))
+	_follow_into(w, tribe)
+
+
+## Where cat `id` stands in area `area_id`'s layout (its pos, or the start
+## of its pacing path).
+func _layout_pos(area_id: String, id: String) -> Vector2:
+	for e: Dictionary in areas.area_data(area_id).get("npcs", []):
+		if e.get("id", "") == id:
+			if e.has("pos"):
+				return _vec(e["pos"])
+			if e.get("path", []).size() > 0:
+				return _vec(e["path"][0])
+	return world.player_pos if world != null else Vector2.ZERO
 
 
 ## The story's marks in area `w`: the rogue's scent trail (threatened) or
@@ -473,6 +545,10 @@ func _story_into(w) -> void:
 	w.trail_marks = Story.trail(w.id, w.size)
 	w.way_mark = Story.way_mark(w.id)
 	w.way_facing = 1
+	# The Gathering trip: the arrow by the next exit.
+	var arrow: Vector2 = Story.trip_arrow(w.id, w.exits)
+	if arrow != Vector2.INF:
+		w.way_mark = arrow
 
 
 ## The rogue's conversation ended with rogue_met newly set: he walks off,
@@ -565,6 +641,7 @@ func load_area(id: String, spawn_name: String) -> bool:
 		if Story.absent(npc["id"], id):
 			w.remove_npc(npc["id"])
 	_patrol_into(w)
+	_gathering_into(w)
 	_story_into(w)
 	_raid_into(w)
 	_rebuild_into(w)
@@ -575,6 +652,7 @@ func load_area(id: String, spawn_name: String) -> bool:
 	if world_view != null:
 		viewport.remove_child(world_view)
 		world_view.queue_free()
+	_stop_chatter()
 	world = w
 	world_view = WorldView.new()
 	world_view.name = "WorldView"
@@ -769,6 +847,8 @@ func _process(dt: float) -> void:
 		Needs.step(dt)
 		_check_collapse()
 		_check_story_scene()
+		_check_talks()
+	_step_chatter(dt)
 	day.step(dt, GameState.state.flags, is_talking())
 	_update_camera(dt)
 	world_view.camera_rect = camera_rect
@@ -795,6 +875,9 @@ func _check_story_scene() -> void:
 		# Every job done: Larch says the camp is whole (Part E).
 		Story.finish_rebuild()
 		play_cutscene(str(Story.rebuild_config().get("done_cutscene", "")))
+	elif world.id == Story.meeting_area() and Story.gathering_due():
+		# The camp is whole: tonight the moon is full (the Gathering, 2.17).
+		play_cutscene(str(Story.gathering().get("call_cutscene", "")))
 	elif world.id == str(Story.rescue().get("rest_area", "apprentices_den")) and Story.raid_waking():
 		# The raid night: a crash wakes Fern in her nest.
 		play_cutscene(Story.raid_cutscene("wake"))
@@ -1153,6 +1236,7 @@ func _on_exit(ev: Dictionary) -> void:
 	var cfg: Dictionary = Patrols.config()
 	if world.id == str(cfg.get("camp", "camp")) and ev["id"] == str(cfg.get("entrance_exit", "")):
 		Patrols.left_camp()
+		Story.leave_camp()
 	if travel.go(ev["to"], ev["spawn"]):
 		touch.reset()
 		_update_touch_visibility()
@@ -1646,11 +1730,17 @@ func _cutscene_events(events: Array[Dictionary]) -> void:
 					_waking_den = ""
 					_bring_out(den_id)
 				GameState.changed.emit()
+				if Story.on_trip() and not world.is_indoors():
+					# A stop talk on the trip is over: the tribe follows again.
+					world.follow(Story.trip_tribe())
 				if meal == null and Story.meal_time() and world.id == Story.meeting_area():
 					# The meeting is over: the tribe goes to eat.
 					_start_meal(world)
 				if not then.is_empty():
-					# Off somewhere through a fade (the prisoner den, home).
+					# Off somewhere through a fade (the prisoner den, home;
+					# "_here": the same spot, after the fade).
+					if str(then.get("spawn", "")) == "_here":
+						_hold_pos = world.player_pos
 					var text := GameState.format_text(GameStrings.text(str(then["message"]))) if then.has("message") else ""
 					if travel.scene(str(then.get("area", world.id)), str(then.get("spawn", "start")), text, bool(then.get("lie", false)), bool(then.get("wake", false))):
 						world.hiding = true
@@ -1766,6 +1856,7 @@ func _place_overlays() -> void:
 	_place_prompt_label()
 	_place_goal()
 	_place_checklist()
+	_place_bubble()
 	message.visible = _message_t > 0.0 and not is_talking()
 	if message.visible:
 		# Over Fern's head, kept inside the safe area.
@@ -1777,6 +1868,85 @@ func _place_overlays() -> void:
 		pos.x = clampf(pos.x, safe.position.x, maxf(safe.position.x, safe.end.x - message.size.x))
 		pos.y = clampf(pos.y, safe.position.y, maxf(safe.position.y, safe.end.y - message.size.y))
 		message.position = metrics.snap(pos)
+
+
+## Walk-and-talk: Fern stepped into a talk spot (layout "talks") she
+## hasn't played yet: its lines as speech bubbles while she walks on, or
+## its stop talk (a cutscene). Each plays once (Story.talks_done).
+func _check_talks() -> void:
+	if world.talks.is_empty() or in_cutscene() or is_talking() or world.is_talking() or travel.busy():
+		return
+	var done: Array = []
+	for t: Dictionary in world.talks:
+		if Story.story.talk_done(world.id, t["id"]):
+			done.append(t["id"])
+	var talk: Dictionary = world.talk_at_player(done)
+	if talk.is_empty():
+		return
+	Story.story.mark_talk(world.id, talk["id"])
+	if talk["cutscene"] != "":
+		_stop_chatter()
+		play_cutscene(talk["cutscene"])
+		return
+	var lines: Array = []
+	for l: Dictionary in talk["lines"]:
+		var who := str(l.get("speaker", ""))
+		# Only cats that are here say their line.
+		if who == world_view.PLAYER_ID or not world.npc_by_id(who).is_empty():
+			lines.append({"speaker": who, "text": GameState.format_text(str(l.get("text", "")))})
+	if not lines.is_empty():
+		_chatter_events(chatter.start(lines))
+
+
+## Runs the walk-and-talk lines (paused while a conversation, a cutscene,
+## a fade or the Name Editor is up).
+func _step_chatter(dt: float) -> void:
+	if not chatter.is_running() or bubbles == null:
+		return
+	if in_cutscene() or is_talking() or travel.busy():
+		return
+	bubbles.tick(dt)
+	_chatter_events(chatter.step(dt))
+
+
+func _chatter_events(events: Array[Dictionary]) -> void:
+	if bubbles == null:
+		return
+	for ev in events:
+		match ev["type"]:
+			"bubble":
+				bubbles.show_line(str(ev["speaker"]), str(ev["text"]), float(ev["s"]))
+			"bubble_end", "end":
+				bubbles.hide_line()
+
+
+func _stop_chatter() -> void:
+	chatter.stop()
+	if bubbles != null:
+		bubbles.hide_line()
+
+
+## Where a speaker's head is (world px): Fern, or a cat in this area
+## (INF if it isn't here).
+func _head_of(who: String) -> Vector2:
+	var head := float(tuning.get("chatter", {}).get("head_px", 24))
+	if who == world_view.PLAYER_ID:
+		return world.player_pos - Vector2(0, head)
+	var npc: Dictionary = world.npc_by_id(who)
+	if npc.is_empty():
+		return Vector2.INF
+	return npc["pos"] - Vector2(0, head + world_view.marks_height(who))
+
+
+## The walk-and-talk bubble over its speaker (hidden under a conversation,
+## a cutscene, a fade or the Name Editor).
+func _place_bubble() -> void:
+	if bubbles == null:
+		return
+	var at := _head_of(bubbles.speaker) if bubbles.showing() else Vector2.INF
+	bubbles.visible = bubbles.showing() and at != Vector2.INF and not is_talking() and not in_cutscene() and not naming() and not (travel != null and travel.busy())
+	if bubbles.visible:
+		bubbles.place(world_to_ui(at), metrics.safe_rect, metrics.snap)
 
 
 ## The patrol's goal (or with no patrol, the story's: "Investigate the

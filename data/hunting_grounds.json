@@ -25,6 +25,23 @@
 		{"id": "to_camp", "rect": [6, 198, 14, 36], "to": "camp", "spawn": "from_hunting"},
 		{"id": "to_hunting_grounds_2", "rect": [940, 192, 14, 36], "to": "hunting_grounds_2", "spawn": "from_hunting_grounds"}
 	],
+	"_talks_note": "The Gathering trip (2.17): two walk-and-talk spots (speech bubbles) and the stop talk in the middle (Larch and Rook: the Gathering, the truce, the four tribes). Full-height bands, so Fern can't miss them. See world.json _talks_note.",
+	"talks": [
+		{"id": "trip_chat_1", "rect": [150, 0, 30, 420], "when": {"gathering": "out"}, "lines": [
+			{"speaker": "sorrel", "text": "Everything sounds louder at night."},
+			{"speaker": "bram", "text": "That's just Wick's belly."},
+			{"speaker": "wick", "text": "Hey! ...It is, a bit."}
+		]},
+		{"id": "trip_stop", "rect": [440, 0, 30, 420], "when": {"gathering": "out"}, "cutscene": "res://data/cutscenes/gathering_hunting_grounds.json"},
+		{"id": "trip_chat_2", "rect": [720, 0, 30, 420], "when": {"gathering": "out"}, "lines": [
+			{"speaker": "bram", "text": "Moor cats smell of wind and heather."},
+			{"speaker": "wick", "text": "What do the pine cats smell like?"},
+			{"speaker": "sorrel", "text": "Sap. And they stare without blinking."},
+			{"speaker": "rook", "text": "Mind your manners tonight, both of you."}
+		]}
+	],
+	"markers": {"TripTalkSpot": [422, 158]},
+	"zones": {"TripTalk": [380, 172, 84, 36]},
 	"scent_spots": [
 		{"id": "north_1", "pos": [160, 50]},
 		{"id": "north_2", "pos": [540, 50]},

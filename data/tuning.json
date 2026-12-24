@@ -274,5 +274,6 @@
 	"patrol": {
 		"_note": "Border patrols: mark_s = seconds Fern spends leaving a scent mark (movement locked).",
 		"mark_s": 1.2
-	}
+	},
+	"chatter": {"_note": "Walk-and-talk speech bubbles (scripts/core/chatter.gd, scripts/view/speech_bubbles.gd): each line shows base_s + per_char_s per character (min_s..max_s), gap_s between lines; bubble_width / bubble_font in UI units; head_px = world px above a cat's feet where the tail points.", "base_s": 1.4, "per_char_s": 0.055, "min_s": 1.8, "max_s": 4.5, "gap_s": 0.3, "bubble_width": 210, "bubble_font": 15, "fade_s": 0.18, "head_px": 24}
 }
