@@ -1,0 +1,16 @@
+{
+	"_note": "Everyday play on a plain day: walk round camp, talk to a tribemate, leave for the Hunting Grounds and come back. Checks walking and collision, a conversation start to finish, both fades.",
+	"id": "camp_walk",
+	"label": "Camp: a walk and a talk",
+	"preset": "camp_day",
+	"styles": ["walk"],
+	"steps": [
+		{"do": "scenes"},
+		{"do": "talk", "npc": "bram", "say": "talk to Bram"},
+		{"do": "go", "to": {"marker": "MeetingSpot"}, "say": "walk to Larch's rock"},
+		{"do": "go", "to": {"exit": "to_hunting_grounds"}, "until_area": "hunting_grounds", "say": "leave for the Hunting Grounds"},
+		{"do": "idle", "s": 2},
+		{"do": "go", "to": {"exit": "to_camp"}, "until_area": "camp", "say": "come back to camp"},
+		{"do": "idle", "s": 2}
+	]
+}
