@@ -35,7 +35,8 @@
 		"fixed_apprentices": {"type": "bool"},
 		"fixed_warriors": {"type": "bool"},
 		"fixed_leader": {"type": "bool"},
-		"camp_rebuilt": {"type": "bool"}
+		"camp_rebuilt": {"type": "bool"},
+		"gathering": {"type": "string", "values": ["called", "out"]}
 	},
 	"text_vars": {"patrol_mates": "your tribemates"},
 	"bonds": ["bram", "sorrel", "wick", "violet"],

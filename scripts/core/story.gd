@@ -86,6 +86,16 @@ extends RefCounted
 ##                           finishing scene plays in camp (raid = rebuilt,
 ##                           camp_rebuilt)
 ##   finish_rebuild()        every raid damage id repaired
+##
+## The Gathering trip, 2.17 (data/story.json "gathering", flag gathering):
+##   gathering_due()     camp_rebuilt, no call yet: Larch's full-moon call
+##                       plays in camp (gathering = called, night)
+##   tribe_waiting()     called: the whole tribe waits at the camp entrance
+##   on_trip()           out: the tribe follows Fern into every outdoor area
+##   leave_camp()        leaving through the entrance while called: out
+##   tribe_sent          the tribe has walked to the entrance (saved; later
+##                       loads put them straight there)
+##   talks_done          walk-and-talk spots already played ("area:id", saved)
 
 const JsonData := preload("res://scripts/core/json_data.gd")
 const RaidDrive := preload("res://scripts/core/raid_drive.gd")
@@ -108,6 +118,10 @@ var meal_done: Array[String] = []
 var drive = RaidDrive.new()
 ## Rebuilding the camp (Part D).
 var rebuild = Rebuild.new()
+## The Gathering trip: the tribe has walked to the camp entrance.
+var tribe_sent := false
+## Walk-and-talk spots already played this game ("area:id").
+var talks_done: Array[String] = []
 
 
 func _init(cfg: Dictionary = {}) -> void:
@@ -123,6 +137,8 @@ func reset() -> void:
 	drive.reset(rogues())
 	rebuild.config = rebuild_config()
 	rebuild.reset()
+	tribe_sent = false
+	talks_done.clear()
 	lucky_chance = clampf(float(rescue().get("lucky_chance", 0.5)), 0.0, 1.0)
 	rng.seed = int(rescue().get("seed", 1))
 
@@ -187,9 +203,10 @@ func fern_ate(state, from_pile: bool) -> void:
 	state.set_flag("meal_eaten", true)
 
 
-## The raid night is on (asleep, or the rogues are in camp).
+## The raid night is on (asleep, or the rogues are in camp). Over for good
+## once the camp is rebuilt (the Gathering trip's night is another night).
 func raid_on(state) -> bool:
-	return bool(state.get_flag("raid_night")) and bool(state.get_flag("night"))
+	return bool(state.get_flag("raid_night")) and bool(state.get_flag("night")) and not bool(state.get_flag("camp_rebuilt"))
 
 
 ## Asleep in her nest and the raid hasn't woken her yet.
@@ -385,7 +402,7 @@ func can_hide(state) -> bool:
 ## The deputy hands out no patrols while the story needs Fern elsewhere
 ## (the investigation, then until the rescue is settled).
 func blocks_patrols(state) -> bool:
-	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state) or raid_on(state) or rebuild_meeting_due(state) or rebuilding(state)
+	return investigating(state) or rescue_pending(state) or meeting_due(state) or meal_time(state) or raid_on(state) or rebuild_meeting_due(state) or rebuilding(state) or gathering_due(state) or gathering_on(state)
 
 
 ## Fern told the deputy and the rescue isn't settled yet.
@@ -461,6 +478,10 @@ func prison_area() -> String:
 
 ## The story goal for the hud (a strings.json key), or "".
 func goal_key(state) -> String:
+	if tribe_waiting(state):
+		return str(gathering().get("goal_meet", "story.goal_meet"))
+	if on_trip(state):
+		return str(gathering().get("goal_trip", "story.goal_trip"))
 	if rebuilding(state):
 		return str(rebuild_config().get("goal", "story.goal_rebuild"))
 	if raid_on(state):
@@ -575,11 +596,80 @@ func goal_counts(state) -> Dictionary:
 	return {}
 
 
+func gathering() -> Dictionary:
+	return config.get("gathering", {})
+
+
+## The camp is rebuilt and Larch hasn't called the tribe to the Gathering.
+func gathering_due(state) -> bool:
+	return bool(state.get_flag("camp_rebuilt")) and state.get_flag("gathering") == null
+
+
+## The Gathering trip has started (called, or on the way).
+func gathering_on(state) -> bool:
+	return state.get_flag("gathering") != null
+
+
+## Larch has called the tribe: they wait at the camp entrance for Fern.
+func tribe_waiting(state) -> bool:
+	return state.get_flag("gathering") == "called"
+
+
+## The tribe is on the way to the Gathering, following Fern.
+func on_trip(state) -> bool:
+	return state.get_flag("gathering") == "out"
+
+
+## Fern leaves camp through the entrance: the trip is on. True if this
+## started it.
+func leave_camp(state) -> bool:
+	if not tribe_waiting(state):
+		return false
+	state.set_flag("gathering", "out")
+	return true
+
+
+## The cats who go (everybody at the camp), in walking order (nearest Fern
+## first). `absent`: ids the story keeps away.
+func trip_tribe(absent: Array = []) -> Array[String]:
+	var out: Array[String] = []
+	for id in gathering().get("tribe", []):
+		if not absent.has(str(id)):
+			out.append(str(id))
+	return out
+
+
+## Where the arrow points in area `area_id` (beside the exit to take next),
+## or INF. `exits`: that area's exits ({"id", "rect": Rect2}).
+func trip_arrow(state, area_id: String, exits: Array) -> Vector2:
+	if not (tribe_waiting(state) or on_trip(state)):
+		return Vector2.INF
+	var want := str(gathering().get("next_exit", {}).get(area_id, ""))
+	if want == "":
+		return Vector2.INF
+	var back := float(gathering().get("arrow_back", 18))
+	for e: Dictionary in exits:
+		if str(e.get("id", "")) == want:
+			var r: Rect2 = e["rect"]
+			return Vector2(r.position.x - back, r.get_center().y).round()
+	return Vector2.INF
+
+
+## Walk-and-talk spot `id` in `area_id` has played (or not).
+func talk_done(area_id: String, id: String) -> bool:
+	return talks_done.has(area_id + ":" + id)
+
+
+func mark_talk(area_id: String, id: String) -> void:
+	if not talk_done(area_id, id):
+		talks_done.append(area_id + ":" + id)
+
+
 ## What a save file keeps of the story beyond the flags.
 ## TODO(save): the save milestone (1.5) writes this next to
 ## GameState.save_data() and calls load_save_data() on load.
 func save_data() -> Dictionary:
-	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate(), "drive": drive.save_data(), "rebuild": rebuild.save_data()}
+	return {"border_patrols": border_patrols, "rng_state": str(rng.state), "meal_taken": meal_taken, "meal_done": meal_done.duplicate(), "drive": drive.save_data(), "rebuild": rebuild.save_data(), "gathering": {"sent": tribe_sent, "talks": talks_done.duplicate()}}
 
 
 func load_save_data(d: Dictionary) -> void:
@@ -593,3 +683,9 @@ func load_save_data(d: Dictionary) -> void:
 	drive.reset(rogues())
 	drive.load_save_data(d.get("drive", {}))
 	rebuild.load_save_data(d.get("rebuild", {}))
+	var gd: Variant = d.get("gathering", {})
+	if gd is Dictionary:
+		tribe_sent = bool(gd.get("sent", false))
+		talks_done.clear()
+		for t in gd.get("talks", []):
+			talks_done.append(str(t))

@@ -243,6 +243,12 @@ var trail_marks: Array[Vector2] = []
 ## {"rect", "message" (strings.json key), "when"}. Walking into one stops
 ## her and gives a "message" event (at most every barrier_every s).
 var barriers: Array[Dictionary] = []
+## Walk-and-talk spots (layout "talks"): each {"id", "rect", "when",
+## "only_when", "lines" ([{"speaker", "text"}]: speech bubbles while Fern
+## keeps walking, scripts/core/chatter.gd) or "cutscene" (a path: a stop
+## talk in the dialogue box)}. talk_at_player() finds the one she is in;
+## game.gd plays each once (Story.talks_done).
+var talks: Array[Dictionary] = []
 var barrier_every := 2.0
 var _barrier_t := 0.0
 var _barrier_hit := ""
@@ -414,6 +420,11 @@ func _load(w: Dictionary, t: Dictionary) -> void:
 		var br: Array = b.get("rect", [0, 0, 0, 0])
 		barriers.append({"rect": Rect2(float(br[0]), float(br[1]), float(br[2]), float(br[3])),
 			"message": str(b.get("message", "")), "when": b.get("when", {}), "only_when": b.get("only_when", {})})
+	for tk: Dictionary in w.get("talks", []):
+		var tr: Array = tk.get("rect", [0, 0, 0, 0])
+		talks.append({"id": str(tk.get("id", "")), "rect": Rect2(float(tr[0]), float(tr[1]), float(tr[2]), float(tr[3])),
+			"when": tk.get("when", {}), "only_when": tk.get("only_when", {}),
+			"lines": tk.get("lines", []), "cutscene": str(tk.get("cutscene", ""))})
 	var oa: Variant = w.get("on_arrive", {})
 	arrive_messages = oa if oa is Array else ([oa] if not (oa as Dictionary).is_empty() else [])
 	arrive_message = arrive_messages[0] if not arrive_messages.is_empty() else {}
@@ -735,6 +746,15 @@ func is_open(entry: Dictionary) -> bool:
 		return false
 	var cond: Dictionary = entry.get("when", {})
 	return cond.is_empty() or conditions == null or conditions.matches(cond)
+
+
+## The first open walk-and-talk spot Fern stands in whose id isn't in
+## `done` (an id -> anything Dictionary or an Array of ids), or {}.
+func talk_at_player(done: Variant = []) -> Dictionary:
+	for t in talks:
+		if (t["rect"] as Rect2).has_point(player_pos) and is_open(t) and not done.has(t["id"]):
+			return t
+	return {}
 
 
 func exit_at_player() -> Dictionary:
@@ -1746,8 +1766,15 @@ func followers() -> Array:
 ## A spot `n` follow gaps behind Fern (away from where she faces), clear of
 ## colliders and inside the bounds, else her own spot.
 func _behind(n: int) -> Vector2:
-	for k in [1.0, 0.6, 0.3]:
-		var p := player_pos - Vector2(facing * follow_gap * n * k, 0)
+	# Straight behind; with no room there (just in from an edge), beside
+	# her, alternately above and below, so a big group doesn't stand in one
+	# heap; then closer behind.
+	var side := Vector2(-facing * 4.0 * n, (1.0 if n % 2 == 1 else -1.0) * 12.0 * ceilf(n / 2.0))
+	var tries: Array[Vector2] = [player_pos - Vector2(facing * follow_gap * n, 0), player_pos + side]
+	for k in [0.6, 0.3]:
+		tries.append(player_pos - Vector2(facing * follow_gap * n * k, 0))
+	tries.append(player_pos + side * 0.5)
+	for p in tries:
 		var r := footprint_rect(p, player_footprint)
 		if bounds.encloses(r) and not _prop_solids.any(func(s: Rect2) -> bool: return s.intersects(r)):
 			return p
