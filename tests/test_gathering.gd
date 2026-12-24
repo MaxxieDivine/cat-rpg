@@ -135,6 +135,33 @@ func test_the_whole_tribe_goes() -> void:
 		check(c.get("anims", c).has("walk"), "%s can walk" % id)
 
 
+## Arriving at an area's west edge (no room behind her), the tribe stands
+## spread out beside Fern while she waits, not in one heap on her; once she
+## walks they fall in behind.
+func test_no_heap_at_an_edge() -> void:
+	var w = _world("hunting_grounds_2")
+	w.follow_gap = float(gcfg["follow_gap"])
+	w.place_at_spawn("from_hunting_grounds")
+	var tribe := ["larch", "rook", "wick", "bram", "sorrel"]
+	for i in tribe.size():
+		w.add_follower(tribe[i], {"footprint": Vector2(16, 5)})
+	w.reset_trail()
+	for i in 120:
+		w.step(1.0 / 60.0, Vector2.ZERO, false)
+	var pts: Array[Vector2] = [w.player_pos]
+	for id in tribe:
+		pts.append(w.npc_by_id(id)["pos"])
+	for i in pts.size():
+		for j in range(i + 1, pts.size()):
+			var d: Vector2 = (pts[i] - pts[j]).abs()
+			check(d.x >= 16.0 or d.y >= 8.0, "cats %d and %d aren't on top of each other (%s, %s)" % [i, j, pts[i], pts[j]])
+	for i in 180:
+		w.step(1.0 / 60.0, Vector2.RIGHT, false)
+	for i in tribe.size():
+		var slot: Vector2 = w.trail_point(w.follow_gap * (i + 1))
+		check(w.npc_by_id(tribe[i])["pos"].distance_to(slot) < 20.0, "%s falls in behind her once she walks (%s, place %s)" % [tribe[i], w.npc_by_id(tribe[i])["pos"], slot])
+
+
 func test_the_arrow_points_at_the_next_exit() -> void:
 	_preset("gathering_leaving")
 	for area_id: String in gcfg["next_exit"]:

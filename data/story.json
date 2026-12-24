@@ -108,7 +108,7 @@
 	"gathering": {
 		"call_cutscene": "res://data/cutscenes/gathering_call.json",
 		"tribe": ["larch", "rook", "wick", "bram", "sorrel"],
-		"walk_speed": 45,
+		"walk_speed": 85,
 		"follow_gap": 22,
 		"goal_meet": "story.goal_meet",
 		"goal_trip": "story.goal_trip",
